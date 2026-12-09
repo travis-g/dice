@@ -424,6 +424,8 @@ func (m *ExplodeModifier) Apply(ctx context.Context, r Roller) error {
 	return nil
 }
 
+// Valid checks if the supplied die should explode. A die explodes when its
+// rolled value satisfies the modifier's comparison.
 func (m *ExplodeModifier) Valid(ctx context.Context, r Roller) (bool, error) {
 	if m == nil {
 		return false, errors.New("nil modifier")
@@ -438,18 +440,29 @@ func (m *ExplodeModifier) Valid(ctx context.Context, r Roller) (bool, error) {
 		return false, err
 	}
 
+	// if no comparison is specified, default to equals
 	if m.Compare == EMPTY {
 		m.Compare = EQL
+		// default to the die's maximum value
+		if m.Target == 0 {
+			if die, ok := r.(*Die); ok {
+				m.Target = die.Size
+			}
+		}
 	}
+
+	// the die explodes when its result satisfies the comparison
 	switch m.Compare {
-	// until the comparison operation succeeds and the reroll passes, keep
-	// rerolling.
 	case EQL:
-		return result != float64(m.Target), nil
-	case LSS, LEQ:
-		return !(result <= float64(m.Target)), nil
-	case GTR, GEQ:
-		return !(result >= float64(m.Target)), nil
+		return result == float64(m.Target), nil
+	case LSS:
+		return result < float64(m.Target), nil
+	case LEQ:
+		return result <= float64(m.Target), nil
+	case GTR:
+		return result > float64(m.Target), nil
+	case GEQ:
+		return result >= float64(m.Target), nil
 	default:
 		err = &ErrNotImplemented{
 			fmt.Sprintf("uncaught case for exploding compare: %s", m.Compare),

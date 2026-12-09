@@ -80,7 +80,8 @@ func TestRollCountModifiers(t *testing.T) {
 		{"impossible reroll", "1d1r1", 5, 5, ErrMaxRolls},
 		{"reroll once", "1d1ro1", 10, 2, nil},
 		{"infinite explosion", "1d1!", 5, 5, ErrMaxRolls},
-		{"no explosion adds no rolls", "1d1!1", 5, 1, nil},
+		{"explosion on target", "1d1!1", 5, 5, ErrMaxRolls},
+		{"no matching explosion", "1d1!2", 5, 1, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
