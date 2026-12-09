@@ -1,6 +1,6 @@
 # Dice
 
-[![GoDoc](https://godoc.org/github.com/travis-g/dice?status.svg)][godoc] [![Go Report Card](https://goreportcard.com/badge/github.com/travis-g/dice)](https://goreportcard.com/report/github.com/travis-g/dice)
+[![GoDoc](https://godoc.org/github.com/travis-g/dice?status.svg)][godoc]
 
 Dice is a Golang library and CLI solution for your dice-rolling needs. The Go source is split into two main parts:
 
