@@ -14,9 +14,9 @@ test:
 	@echo "==> Running tests..."
 	@go test -cover ./...
 
-report:
-	@echo "==> Generating report card..."
-	@goreportcard-cli -v
+lint: fmt
+	@echo "==> Running golangci-lint..."
+	@golangci-lint run
 
 bench: test
 	@echo "==> Running benchmarks (may take a while)..."
