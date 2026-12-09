@@ -198,5 +198,10 @@ func ParseNotation(ctx context.Context, notation string) (RollerProperties, erro
 			modifiers = ""
 		}
 	}
+	// Reject dice sets whose count alone would exceed the context's maximum
+	// number of rolls before any dice are allocated.
+	if ctxMaxRolls, _ := CtxMaxRolls(ctx); uint64(props.Count) > ctxMaxRolls {
+		return props, ErrMaxRolls
+	}
 	return props, nil
 }

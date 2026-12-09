@@ -158,17 +158,15 @@ func (g Group) Copy() []Roller {
 
 // FullRoll implements the Roller interface's FullRoll method by rolling each
 // object/Roller within the group. This method is not thread safe.
-func (g Group) FullRoll(ctx context.Context) (err error) {
-	// ensure context has roll counter
-	if _, ok := ctx.Value(CtxKeyTotalRolls).(*uint64); !ok {
-		ctx = context.WithValue(ctx, CtxKeyTotalRolls, new(uint64))
-	}
+func (g *Group) FullRoll(ctx context.Context) (err error) {
+	// ensure the context has a roll counter and maximum rolls, if not present
+	ctx = NewContextFromContext(ctx)
 
 	// as Groups can extend if exploded, iterate by index until the end is
 	// found. This is not thread safe.
 	i := 0
-	for i < len(g) {
-		err = g[i].FullRoll(ctx)
+	for i < len(*g) {
+		err = (*g)[i].FullRoll(ctx)
 		if err != nil {
 			break
 		}
@@ -309,10 +307,8 @@ func NewRollerGroup(props *RollerProperties) (*RollerGroup, error) {
 
 // FullRoll rolls each die embedded in the dice group.
 func (rg *RollerGroup) FullRoll(ctx context.Context) error {
-	// ensure context has roll counter
-	if _, ok := ctx.Value(CtxKeyTotalRolls).(*uint64); !ok {
-		ctx = context.WithValue(ctx, CtxKeyTotalRolls, new(uint64))
-	}
+	// ensure the context has a roll counter and maximum rolls, if not present
+	ctx = NewContextFromContext(ctx)
 
 	if err := rg.Group.FullRoll(ctx); err != nil {
 		return err

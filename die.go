@@ -93,13 +93,9 @@ func (d *Die) Roll(ctx context.Context) error {
 	}
 
 	// Check if rolled too many times already
-	var maxRolls = int64(MaxRolls)
-	if ctxMaxRolls, ok := ctx.Value(CtxKeyMaxRolls).(int64); ok {
-		maxRolls = ctxMaxRolls
-	}
-
+	ctxMaxRolls, _ := CtxMaxRolls(ctx)
 	count, _ := CtxTotalRolls(ctx)
-	if *count >= uint64(maxRolls) {
+	if *count >= ctxMaxRolls {
 		return ErrMaxRolls
 	}
 
@@ -137,6 +133,9 @@ func (d *Die) FullRoll(ctx context.Context) error {
 	if d == nil {
 		return ErrNilDie
 	}
+
+	// ensure the context has a roll counter and maximum rolls, if not present
+	ctx = NewContextFromContext(ctx)
 
 	// Check if rolled too many times already
 	ctxMaxRolls, _ := CtxMaxRolls(ctx)

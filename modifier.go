@@ -138,9 +138,9 @@ func (m *RerollModifier) String() string {
 // The full roll needs to be recalculated in the event that one result may be
 // acceptable for one reroll criteria, but not for one that was already
 // evaluated. An ErrRerolled error will be returned if the die was rerolled in
-// case other modifiers on the die need to be reapplied. Impossible rerolls and
-// impossible combinations of rerolls may cause a stack overflow from recursion
-// without a safeguard like MaxRerolls.
+// case other modifiers on the die need to be reapplied. Impossible rerolls are
+// bounded by the context's maximum number of rolls ([CtxKeyMaxRolls]) and
+// return [ErrMaxRolls] when the budget is exhausted.
 func (m *RerollModifier) Apply(ctx context.Context, r Roller) error {
 	if m == nil {
 		return errors.New("nil modifier")
@@ -160,32 +160,35 @@ func (m *RerollModifier) Apply(ctx context.Context, r Roller) error {
 		return r.Reroll(ctx)
 	}
 	// reroll until valid
-	return rerollApplyTail(ctx, m, r)
+	return rerollApply(ctx, m, r)
 }
 
-// rerollApplyTail is a tail-recursive function to reroll a die based on a
-// modifier. The error returned must be an ErrRerolled to indicate the die was
-// changed via rerolling. ErrRerolled may need to bubble up to the rollable's
-// core rolling functions to indicate other modifiers must be reapplied.
+// rerollApply rerolls a die until the modifier's comparison is satisfied. The
+// error returned must be an ErrRerolled to indicate the die was changed via
+// rerolling. ErrRerolled may need to bubble up to the rollable's core rolling
+// functions to indicate other modifiers must be reapplied.
 //
-// Tail recursion is used here as the stack has the potential to grow quite
-// large if the recursive calls are not optimized.
-func rerollApplyTail(ctx context.Context, m *RerollModifier, r Roller) error {
+// An iterative loop is used instead of recursion to prevent a stack overflow
+// when a reroll can never settle, such as "3d6r<6". Each reroll is a Roll and
+// counts toward the context's maximum number of rolls, so the loop terminates
+// with ErrMaxRolls when the roll budget is exhausted.
+func rerollApply(ctx context.Context, m *RerollModifier, r Roller) error {
 	if m == nil {
 		return errors.New("nil modifier")
 	}
-	if err := r.Reroll(ctx); err != nil {
-		return err
+	for {
+		if err := r.Reroll(ctx); err != nil {
+			return err
+		}
+		ok, err := m.Valid(ctx, r)
+		if err != nil {
+			return err
+		}
+		// Now that die has settled, return rerolled error
+		if ok {
+			return ErrRerolled
+		}
 	}
-	ok, err := m.Valid(ctx, r)
-	if err != nil {
-		return err
-	}
-	// Now that die has settled, return rerolled error
-	if ok {
-		return ErrRerolled
-	}
-	return rerollApplyTail(ctx, m, r)
 }
 
 // Valid checks if the supplied die is valid against the modifier. If not valid
@@ -395,9 +398,16 @@ func (m *ExplodeModifier) Apply(ctx context.Context, r Roller) error {
 		return errors.New("roller not a die")
 	}
 
-	group, ok := die.Parent().(*Group)
+	parent := die.Parent()
+	group, ok := parent.(*Group)
 	if !ok {
-		return errors.New("parent is not a Group")
+		// dice created through NewRollerGroup have their RollerGroup as a
+		// parent, so use its embedded Group
+		rg, ok := parent.(*RollerGroup)
+		if !ok {
+			return errors.New("parent is not a Group")
+		}
+		group = &rg.Group
 	}
 	if group == nil {
 		return errors.New("parent is nil")

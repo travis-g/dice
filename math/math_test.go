@@ -226,3 +226,30 @@ func TestEvaluate(t *testing.T) {
 	}
 	i = de
 }
+
+func TestEvaluateExpressionRollCount(t *testing.T) {
+	tests := []struct {
+		name       string
+		expression string
+		want       uint64
+	}{
+		{"single die", "d6", 1},
+		{"multiple dice", "4d6", 4},
+		{"two expressions", "1d6+1d6", 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := makeTestContext()
+			if _, err := EvaluateExpression(ctx, tt.expression); err != nil {
+				t.Fatalf("error evaluating \"%s\": %s", tt.expression, err)
+			}
+			count, err := dice.CtxTotalRolls(ctx)
+			if err != nil {
+				t.Fatalf("CtxTotalRolls() error = %v", err)
+			}
+			if got := *count; got != tt.want {
+				t.Errorf("CtxTotalRolls() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

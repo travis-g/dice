@@ -62,6 +62,9 @@ EvaluateExpression can likely benefit immensely from optimization and a custom p
 implementation along with more fine-grained unit tests/benchmarks.
 */
 func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResult, error) {
+	// ensure the context has a roll counter and maximum rolls, if not present
+	ctx = dice.NewContextFromContext(ctx)
+
 	de := &ExpressionResult{
 		Original: expression,
 		Dice:     make([]*dice.RollerGroup, 0),

@@ -402,7 +402,7 @@ var rules = lexer.Rules{
 		{Name: "CriticalFailure", Pattern: `(?i)cf`, Action: lexer.Push("Comparison")},
 		{Name: "Explode", Pattern: `(?i)![!p]?`, Action: lexer.Push("Comparison")},
 		{Name: "Failure", Pattern: `(?i)f`, Action: lexer.Push("Comparison")}, // TODO: GroupComparison?
-		lexer.Include("Comparison"), // GroupModifier
+		lexer.Include("Comparison"),                                           // GroupModifier
 		lexer.Return(),
 	},
 	"Comparison": {

@@ -2,6 +2,8 @@ package main
 
 import (
 	"testing"
+
+	"github.com/travis-g/dice"
 )
 
 // TestEvaluateRoot tests that expressions evaluate in general. It does not test
@@ -103,5 +105,58 @@ func Test_evaluateExpressionValues(t *testing.T) {
 				t.Errorf("evaluateExpressionValues() = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestEvaluateRootRollCount(t *testing.T) {
+	tests := []struct {
+		name       string
+		expression string
+		want       uint64
+		wantErr    bool
+	}{
+		{"single die", "1d6", 1, false},
+		{"multiple dice", "4d6", 4, false},
+		{"modifiers add no rolls", "4d6kh3", 4, false},
+		{"nested query roll", "?{roll}", 2, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := dice.NewContextFromContext(newContextWithParams(testParams))
+			root, err := ParseString(tt.expression, false)
+			if err != nil {
+				t.Fatalf("parse error: %v", err)
+			}
+			if _, err := root.Evaluate(ctx); (err != nil) != tt.wantErr {
+				t.Fatalf("Evaluate() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			count, err := dice.CtxTotalRolls(ctx)
+			if err != nil {
+				t.Fatalf("CtxTotalRolls() error = %v", err)
+			}
+			if got := *count; got != tt.want {
+				t.Errorf("CtxTotalRolls() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestEvaluateRootRollCountAccumulates(t *testing.T) {
+	ctx := dice.NewContextFromContext(newContextWithParams(testParams))
+	root, err := ParseString("1d6", false)
+	if err != nil {
+		t.Fatalf("parse error: %v", err)
+	}
+	for i := 0; i < 2; i++ {
+		if _, err := root.Evaluate(ctx); err != nil {
+			t.Fatalf("Evaluate() error = %v", err)
+		}
+	}
+	count, err := dice.CtxTotalRolls(ctx)
+	if err != nil {
+		t.Fatalf("CtxTotalRolls() error = %v", err)
+	}
+	if got := *count; got != 2 {
+		t.Errorf("CtxTotalRolls() = %v, want %v", got, uint64(2))
 	}
 }

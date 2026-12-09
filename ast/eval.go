@@ -18,6 +18,8 @@ func (r *Root) Evaluate(ctx context.Context) (float64, error) {
 	if r == nil {
 		return 0, ErrInvalidStructField
 	}
+	// ensure the context has a roll counter and maximum rolls, if not present
+	ctx = dice.NewContextFromContext(ctx)
 	if r.Expr == nil {
 		return 0, nil
 	}
