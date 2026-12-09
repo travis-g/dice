@@ -1,4 +1,4 @@
-package main
+package ast
 
 import "github.com/alecthomas/participle/v2/lexer"
 

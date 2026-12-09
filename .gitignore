@@ -3,8 +3,8 @@ dice.exe
 !cmd/dice
 /*.dot
 
-ast/ast
-ast/ast.exe
+cmd/ast/ast
+cmd/ast/ast.exe
 parser/parser
 parser/parser.exe
 
@@ -19,6 +19,6 @@ coverage.out
 ._*
 
 # parser railroad diagrams
-ast/*.html
-ast/*.js
-ast/*.css
+cmd/ast/*.html
+cmd/ast/*.js
+cmd/ast/*.css

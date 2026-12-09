@@ -15,4 +15,4 @@
 //
 // Linting standards are in flux, but as a general rule, String methods should
 // preserve any whitespace present in labels: "no linting when printing".
-package main
+package ast

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/travis-g/dice"
+	"github.com/travis-g/dice/ast"
 )
 
 // trace is a flag to enable tracing of the parser to stderr.
@@ -67,7 +68,7 @@ func main() {
 
 	flag.Parse()
 	if *diagram {
-		fmt.Fprintf(os.Stdout, Parser.String())
+		fmt.Fprintf(os.Stdout, ast.Parser.String())
 		return
 	}
 
@@ -76,7 +77,7 @@ func main() {
 		panic(err)
 	}
 
-	expr, err := ParseString(flag.Arg(0), *trace)
+	expr, err := ast.ParseString(flag.Arg(0), *trace)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 	}
