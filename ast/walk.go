@@ -27,16 +27,16 @@ type Node interface {
 // WalkFunc is a function that is called against [Node] during a walk.
 type WalkFunc func(ctx context.Context, n Node, err error) error
 
-// Walk traverses the AST starting at a given root [Node], calling the provided
-// [WalkFunc] for each Node encountered.
+// Walk traverses an AST starting at a given root [Node], calling the provided
+// [WalkFunc] for each Node encountered, then recursively against the Node's
+// children.
 func Walk(ctx context.Context, root Node, fn WalkFunc) error {
 	// TODO: track depth of the walk/number of nodes walked to counter a
 	// possible overflow
 	if root == nil {
 		return nil
 	}
-	err := fn(ctx, root, nil)
-	if err != nil {
+	if err := fn(ctx, root, nil); err != nil {
 		if errors.Is(err, SkipNode) {
 			return nil
 		}

@@ -35,4 +35,8 @@ func TestWalk_Traversal(t *testing.T) {
 	if len(visited) == 0 {
 		t.Fatal("expected nodes to be visited")
 	}
+
+	if len(visited) != 11 {
+		t.Fatal("expected 11 nodes to be visited")
+	}
 }
