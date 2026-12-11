@@ -67,7 +67,7 @@ func (t *EvaluationTrace) render(parentPrecedence int) string {
 		return ""
 	}
 	if t.Dice != nil {
-		return "(" + t.Dice.Expression() + ")"
+		return t.Dice.Expression()
 	}
 	switch t.Op {
 	case "":

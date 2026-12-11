@@ -119,7 +119,7 @@ func TestGroup_Expression(t *testing.T) {
 				&Die{Result: &Result{Value: 3}},
 				&Die{Result: &Result{Value: 4}},
 			},
-			want: "2+3+4",
+			want: "[2, 3, 4]",
 		},
 		{
 			name: "unrolled",
@@ -128,13 +128,64 @@ func TestGroup_Expression(t *testing.T) {
 				&Die{Result: &Result{Value: 3, Dropped: false}},
 				&Die{Result: &Result{Value: 4, Dropped: false}},
 			},
-			want: "d3+3+4",
+			want: "[d3, 3, 4]",
+		},
+		{
+			name: "dropped omitted",
+			g: Group{
+				&Die{Result: &Result{Value: 2, Dropped: true}},
+				&Die{Result: &Result{Value: 4}},
+			},
+			want: "[4]",
+		},
+		{
+			name: "empty",
+			g:    Group{},
+			want: "[]",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := tt.g.Expression(); got != tt.want {
 				t.Errorf("Group.Expression() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestGroup_String(t *testing.T) {
+	tests := []struct {
+		name string
+		g    Group
+		want string
+	}{
+		{
+			name: "basic",
+			g: Group{
+				&Die{Result: &Result{Value: 2}},
+				&Die{Result: &Result{Value: 3}},
+				&Die{Result: &Result{Value: 4}},
+			},
+			want: "[2, 3, 4] => 9",
+		},
+		{
+			name: "dropped omitted",
+			g: Group{
+				&Die{Result: &Result{Value: 2, Dropped: true}},
+				&Die{Result: &Result{Value: 4}},
+			},
+			want: "[4] => 4",
+		},
+		{
+			name: "empty",
+			g:    Group{},
+			want: "[] => 0",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.g.String(); got != tt.want {
+				t.Errorf("Group.String() = %v, want %v", got, tt.want)
 			}
 		})
 	}

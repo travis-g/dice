@@ -3,7 +3,6 @@ package dice
 import (
 	crypto "crypto/rand"
 	"encoding/binary"
-	"fmt"
 	"math"
 	"math/big"
 	"math/rand"
@@ -95,15 +94,6 @@ func quote(s string) string {
 	b.WriteString(s)
 	b.WriteRune('"')
 	return b.String()
-}
-
-// expression creates a math expression from an arbitrary set of interfaces,
-// simplifying the resulting expression using the commutative property of
-// addition.
-func expression(i ...any) string {
-	// TODO: use strings.Builder?
-	raw := strings.Trim(strings.Join(strings.Fields(fmt.Sprint(i...)), "+"), "[]")
-	return strings.ReplaceAll(raw, "+-", "-")
 }
 
 // FindNamedCaptureGroups finds string submatches within an input string based

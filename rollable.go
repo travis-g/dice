@@ -134,16 +134,11 @@ func (g Group) Value(ctx context.Context) (float64, error) {
 	return g.Total(ctx)
 }
 
+// String returns the group's kept dice as an array, followed by the group's
+// total.
 func (g Group) String() string {
-	temp := make([]string, len(g))
-	for i, dice := range g {
-		temp[i] = fmt.Sprintf("%v", dice.String())
-	}
-	if len(temp) == 0 {
-		temp = []string{"0"}
-	}
 	t, _ := g.Total(context.TODO())
-	return fmt.Sprintf("%s => %.0f", expression(strings.Join(temp, "+")), t)
+	return fmt.Sprintf("%s => %.0f", g.Expression(), t)
 }
 
 // Drop is (presently) a noop on the group.
@@ -204,26 +199,20 @@ func (g Group) Reroll(ctx context.Context) (err error) {
 	return err
 }
 
-// Expression returns an expression to represent the group's total. Dice in the
+// Expression returns an array representation of the group's dice. Dice in the
 // group that are unrolled are replaced with their roll notations and dropped
 // dice results are omitted.
 func (g Group) Expression() string {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	// return 0 if no dice in the group.
-	if len(g) == 0 {
-		return "0"
-	}
-
-	dice := make([]string, 0)
+	dice := make([]string, 0, len(g))
 	for _, die := range g {
 		if !die.IsDropped(ctx) {
 			dice = append(dice, die.String())
 		}
 	}
-	// simplify the expression
-	return strings.Replace(strings.Join(dice, "+"), "+-", "-", -1)
+	return "[" + strings.Join(dice, ", ") + "]"
 }
 
 // Parent returns the parent object of the Group, which should be nil.
