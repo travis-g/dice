@@ -33,6 +33,7 @@ type command struct {
 
 // commands lists the subcommands of the CLI.
 var commands = []command{
+	{name: "ast", usage: "parse and debug a dice expression", run: astCommand},
 	{name: "eval", alias: "e", usage: "evaluate a dice expression", run: evalCommand},
 	{name: "repl", usage: "enter a REPL mode", run: replCommand},
 	{name: "roll", alias: "r", usage: "roll plain dice groups", run: rollCommand},
@@ -40,10 +41,12 @@ var commands = []command{
 
 // options holds the parsed flags and positional arguments of a command.
 type options struct {
-	format string
-	field  string
-	params keyValueFlag
-	args   []string
+	format  string
+	field   string
+	params  keyValueFlag
+	trace   bool
+	diagram bool
+	args    []string
 }
 
 // keyValueFlag is a repeatable key=value flag used to supply arbitrary
@@ -159,6 +162,8 @@ func parseOptions(cmd command, args []string) (options, error) {
 	fs.StringVar(&opts.field, "field", "", "output specific field")
 	fs.Var(&opts.params, "param", "key=value parameter pair (repeatable)")
 	fs.Var(&opts.params, "p", "shorthand for --param")
+	fs.BoolVar(&opts.trace, "trace", false, "trace the parser to stderr")
+	fs.BoolVar(&opts.diagram, "diagram", false, "output parser diagram code")
 	if err := fs.Parse(args); err != nil {
 		return opts, err
 	}

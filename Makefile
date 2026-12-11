@@ -3,8 +3,6 @@ fmt:
 	go fmt ./...
 
 build: fmt test
-	@echo "==> Building the parser..."
-	go build -o ./cmd/ast/ast -ldflags="-s -w" ./cmd/ast
 	@echo "==> Building library..."
 	go build -ldflags="-s -w" ./...
 	@echo "==> Building the CLI..."
@@ -29,7 +27,7 @@ cover:
 	@go tool cover -html=coverage.out
 
 clean:
-	@rm -f dice dice.exe parser parser.exe coverage.out cmd/ast/ast cmd/ast/ast.exe
+	@rm -f dice dice.exe parser parser.exe coverage.out
 
 godoc:
 	@echo "==> View godoc at http://localhost:8080/pkg/github.com/travis-g/dice/"
@@ -37,6 +35,6 @@ godoc:
 
 ast: fmt test
 	@echo "==> Building AST package"
-	@cd cmd/ast && go build && ./ast -diagram | railroad -o index.html -w && python -m http.server 8000
+	@go run ./cmd/dice ast --diagram | railroad -o index.html -w && python -m http.server 8000
 
 .PHONY: clean build godoc

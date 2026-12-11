@@ -3,11 +3,6 @@ dice.exe
 !cmd/dice
 /*.dot
 
-cmd/ast/ast
-cmd/ast/ast.exe
-parser/parser
-parser/parser.exe
-
 debug
 coverage.out
 .vscode
@@ -17,8 +12,3 @@ coverage.out
 .AppleDouble
 .LSOverride
 ._*
-
-# parser railroad diagrams
-cmd/ast/*.html
-cmd/ast/*.js
-cmd/ast/*.css

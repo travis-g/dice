@@ -10,6 +10,7 @@ func TestFindCommand(t *testing.T) {
 		name string
 		want string
 	}{
+		{"ast", "ast"},
 		{"eval", "eval"},
 		{"e", "eval"},
 		{"repl", "repl"},
@@ -77,6 +78,16 @@ func TestParseOptions(t *testing.T) {
 			name:    "parameter empty key",
 			args:    []string{"--param", "=1"},
 			wantErr: true,
+		},
+		{
+			name: "trace flag",
+			args: []string{"--trace", "1d20"},
+			want: options{trace: true, args: []string{"1d20"}},
+		},
+		{
+			name: "diagram flag",
+			args: []string{"--diagram"},
+			want: options{diagram: true, args: []string{}},
 		},
 		{
 			name:    "unknown flag",

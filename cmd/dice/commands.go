@@ -11,6 +11,7 @@ import (
 
 	"github.com/chzyer/readline"
 	"github.com/travis-g/dice"
+	"github.com/travis-g/dice/ast"
 	"github.com/travis-g/dice/math"
 )
 
@@ -23,6 +24,47 @@ func (o options) context(ctx context.Context) context.Context {
 		ctx = context.WithValue(ctx, dice.CtxKeyParameters, map[string]string(o.params))
 	}
 	return ctx
+}
+
+// astCommand parses the first argument it is provided as an ast.Root and
+// prints it, followed by its evaluation result, using the configured output
+// format. With the diagram flag set, it instead prints the parser's extended
+// Backus–Naur form (EBNF) grammar, which can be used to visualize the
+// grammar.
+func astCommand(o options) error {
+	if o.diagram {
+		out, err := output(o, ast.Parser.String())
+		if err != nil {
+			return err
+		}
+		fmt.Println(out)
+		return nil
+	}
+
+	ctx := o.context(context.Background())
+
+	expr, err := ast.ParseString(o.arg(0), o.trace)
+	if err != nil {
+		return err
+	}
+
+	out, err := output(o, expr)
+	if err != nil {
+		return err
+	}
+	fmt.Println(out)
+
+	result, err := expr.Evaluate(ctx)
+	if err != nil {
+		return err
+	}
+
+	out, err = output(o, result)
+	if err != nil {
+		return err
+	}
+	fmt.Println(out)
+	return nil
 }
 
 // evalCommand will evaluate the first argument it is provided as a
