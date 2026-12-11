@@ -16,6 +16,7 @@ import (
 // Errors that may be returned during parsing or evaluation of expressions.
 var (
 	ErrEmptyExpression    = errors.New("empty expression")
+	ErrNilExpression      = errors.New("nil expression")
 	ErrNotImplemented     = errors.New("not implemented")
 	ErrUnreachable        = errors.New("unreachable code")
 	ErrInvalidStructField = errors.New("invalid struct field")

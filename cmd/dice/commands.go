@@ -12,7 +12,6 @@ import (
 	"github.com/chzyer/readline"
 	"github.com/travis-g/dice"
 	"github.com/travis-g/dice/ast"
-	"github.com/travis-g/dice/math"
 )
 
 // withContext returns a request context derived from ctx, ensuring a maximum
@@ -77,7 +76,7 @@ func evalCommand(o options) error {
 	ctx := o.withContext(context.Background())
 
 	eval := o.arg(0)
-	exp, err := math.EvaluateExpression(ctx, eval)
+	exp, err := ast.EvaluateExpression(ctx, eval)
 	if err != nil {
 		return err
 	}
@@ -240,7 +239,7 @@ func replScanner(o options) error {
 func evalLine(o options, line string) (string, error) {
 	ctx := o.withContext(context.Background())
 
-	exp, err := math.EvaluateExpression(ctx, line)
+	exp, err := ast.EvaluateExpression(ctx, line)
 	if err != nil {
 		return "", err
 	}

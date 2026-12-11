@@ -1,14 +1,11 @@
-package math
+package ast
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"regexp"
 	"strconv"
 
 	"github.com/travis-g/dice"
-	"github.com/travis-g/dice/ast"
 )
 
 // An ExpressionResult is a representation of a dice roll that has been
@@ -30,7 +27,7 @@ type ExpressionResult struct {
 
 	// Trace is the full evaluation tree of the expression, preserving each step
 	// of the evaluation in order of operations.
-	Trace *ast.EvaluationTrace `json:"trace,omitempty"`
+	Trace *EvaluationTrace `json:"trace,omitempty"`
 }
 
 // String implements fmt.Stringer.
@@ -61,7 +58,7 @@ could be a simple expression or more complex.
 	min(d20,d20)+1
 	floor(max(d20,2d12k1)/2+3)
 
-Expressions are parsed and evaluated through the ast package using direct AST
+Expressions are parsed and evaluated by this package using direct AST
 traversal. Context parameters are resolved from query expressions such as
 ?{name} during evaluation.
 */
@@ -81,7 +78,7 @@ func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResu
 		return nil, ctx.Err()
 	}
 
-	root, err := ast.ParseString(expression, false)
+	root, err := ParseString(expression, false)
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +91,7 @@ func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResu
 		return nil, err
 	}
 	if trace == nil {
-		return de, ErrNilResult
+		return de, dice.ErrNilResult
 	}
 
 	de.Trace = trace
@@ -103,18 +100,4 @@ func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResu
 	de.Dice = append(de.Dice, trace.DiceGroups()...)
 
 	return de, nil
-}
-
-// Math package errors.
-var (
-	ErrNilExpression = errors.New("nil expression")
-	ErrNilResult     = errors.New("nil result")
-)
-
-// ParseExpressionWithFunc
-//
-// rolledBytes, err := ParseExpressionWithFunc(ctx, dice.DiceWithModifiersExpressionRegex, de.Original, )
-func ParseExpressionWithFunc(ctx context.Context, regexp *regexp.Regexp, expression string, repl func([]byte) []byte) (string, error) {
-	bytes := regexp.ReplaceAllFunc([]byte(expression), repl)
-	return string(bytes), nil
 }

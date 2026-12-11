@@ -22,7 +22,7 @@ bench: test
 
 cover:
 	@echo "==> Calculating coverage..."
-	@go test -coverprofile=coverage.out . ./math ./ast
+	@go test -coverprofile=coverage.out . ./ast
 	@go tool cover -func=coverage.out | grep -vE "^total" | sort -k3,3n
 	@go tool cover -html=coverage.out
 

@@ -1,4 +1,4 @@
-package math
+package ast
 
 import (
 	"context"
@@ -7,11 +7,6 @@ import (
 	"testing"
 
 	"github.com/travis-g/dice"
-)
-
-// package-level variable to prevent optimizations
-var (
-	i interface{}
 )
 
 // Check implements
@@ -35,7 +30,7 @@ func init() {
 	setSourceMathRand()
 }
 
-func BenchmarkEvaluate(b *testing.B) {
+func BenchmarkEvaluateExpression(b *testing.B) {
 	b.ReportAllocs()
 	benchmarks := []struct {
 		expression string
@@ -59,10 +54,10 @@ func BenchmarkEvaluate(b *testing.B) {
 			}
 		})
 	}
-	i = de
+	global = de
 }
 
-func BenchmarkEvaluateCount(b *testing.B) {
+func BenchmarkEvaluateExpressionCount(b *testing.B) {
 	b.ReportAllocs()
 	benchmarks := []struct {
 		expression string
@@ -89,10 +84,10 @@ func BenchmarkEvaluateCount(b *testing.B) {
 			}
 		})
 	}
-	i = de
+	global = de
 }
 
-func BenchmarkEvaluateSize(b *testing.B) {
+func BenchmarkEvaluateExpressionSize(b *testing.B) {
 	b.ReportAllocs()
 	benchmarks := []struct {
 		expression string
@@ -119,10 +114,10 @@ func BenchmarkEvaluateSize(b *testing.B) {
 			}
 		})
 	}
-	i = de
+	global = de
 }
 
-func BenchmarkEvaluateDiceFunctions(b *testing.B) {
+func BenchmarkEvaluateExpressionDiceFunctions(b *testing.B) {
 	b.ReportAllocs()
 	benchmarks := []struct {
 		name       string
@@ -143,10 +138,10 @@ func BenchmarkEvaluateDiceFunctions(b *testing.B) {
 			}
 		})
 	}
-	i = de
+	global = de
 }
 
-func TestEvaluateDiceFunctions(t *testing.T) {
+func TestEvaluateExpressionDiceFunctions(t *testing.T) {
 	testCases := []struct {
 		expression string
 		result     float64
@@ -176,10 +171,10 @@ func TestEvaluateDiceFunctions(t *testing.T) {
 			t.Errorf("evaluated %s; got result %v, wanted %v", tc.expression, de.Result, tc.result)
 		}
 	}
-	i = de
+	global = de
 }
 
-func TestEvaluate(t *testing.T) {
+func TestEvaluateExpression(t *testing.T) {
 	testCases := []struct {
 		expression string
 		result     float64
@@ -204,7 +199,7 @@ func TestEvaluate(t *testing.T) {
 			t.Errorf("evaluated %s; got result %v, wanted %v", tc.expression, de.Result, tc.result)
 		}
 	}
-	i = de
+	global = de
 }
 
 func TestEvaluateExpressionQueryParameters(t *testing.T) {
@@ -267,4 +262,36 @@ func TestEvaluateExpressionRollCount(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestEvaluateExpressionFunctions(t *testing.T) {
+	testCases := []struct {
+		name       string
+		expression string
+		result     float64
+	}{
+		{"abs-neg", "abs(-1)", 1},
+		{"abs-pos", "abs(1)", 1},
+		{"abs-zero", "abs(0)", 0},
+		{"ceil0.5", "ceil(0.5)", 1},
+		{"ceil0", "ceil(0.0)", 0},
+		{"floor0.5", "floor(0.5)", 0},
+		{"floor0.6", "floor(0.6)", 0},
+		{"max01", "max(0,1)", 1},
+		{"min01", "min(0,1)", 0},
+		{"round-down", "round(0.49)", 0},
+		{"round-up", "round(0.5)", 1},
+	}
+	var de *ExpressionResult
+	for _, tc := range testCases {
+		ctx := context.Background()
+		de, err := EvaluateExpression(ctx, tc.expression)
+		if err != nil {
+			t.Fatalf("error evaluating %s: %s", tc.expression, err)
+		}
+		if de.Result != tc.result {
+			t.Errorf("evaluated %s; got result %v, wanted %v", tc.expression, de.Result, tc.result)
+		}
+	}
+	global = de
 }
