@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	eval "github.com/Knetic/govaluate"
 	"github.com/travis-g/dice"
+	"github.com/travis-g/dice/ast"
 )
 
 // An ExpressionResult is a representation of a dice roll that has been
@@ -28,6 +28,10 @@ type ExpressionResult struct {
 	// Dice is the list of dice groups rolled as part of the expression. As dice
 	// are rolled, their GroupProperties are retrieved.
 	Dice []*dice.RollerGroup `json:"dice,omitempty"`
+
+	// Trace is the full evaluation tree of the expression, preserving each step
+	// of the evaluation in order of operations.
+	Trace *ast.EvaluationTrace `json:"trace,omitempty"`
 }
 
 // String implements fmt.Stringer.
@@ -58,8 +62,8 @@ could be a simple expression or more complex.
 	min(d20,d20)+1
 	floor(max(d20,2d12k1)/2+3)
 
-EvaluateExpression can likely benefit immensely from optimization and a custom parser
-implementation along with more fine-grained unit tests/benchmarks.
+Expressions are parsed and evaluated through the ast package using direct AST
+traversal.
 */
 func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResult, error) {
 	// ensure the context has a roll counter and maximum rolls, if not present
@@ -70,7 +74,6 @@ func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResu
 		Dice:     make([]*dice.RollerGroup, 0),
 	}
 
-	var evalErrors = []error{}
 	expression = strings.ToLower(expression)
 
 	params, _ := dice.CtxParameters(ctx)
@@ -90,71 +93,33 @@ func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResu
 		}
 	}
 
-	// systematically parse the DiceExpression for dice notation substrings,
-	// evaluate and expand the rolls, replace the notation strings with their
-	// fully-rolled and expanded counterparts, and save the expanded expression
-	// to the object.
-	rolledBytes := dice.DiceWithModifiersExpressionRegex.ReplaceAllFunc([]byte(expression), func(matchBytes []byte) []byte {
-		// check for context expiry
-		select {
-		default:
-		case <-ctx.Done():
-			panic(ctx.Err())
-		}
-		props, err := dice.ParseNotation(ctx, string(matchBytes))
-		if err != nil {
-			evalErrors = append(evalErrors, err)
-			return []byte{}
-		}
-		d, err := dice.NewRollerGroup(&props)
-		if err != nil {
-			evalErrors = append(evalErrors, err)
-			return []byte{}
-		}
-		err = d.FullRoll(ctx)
-		if err != nil {
-			evalErrors = append(evalErrors, err)
-			return []byte{}
-		}
-		// record dice:
-		de.Dice = append(de.Dice, d)
-
-		// write expanded result back as bytes
-		var b strings.Builder
-		write := b.WriteString
-		write(`(`)
-		write(d.Expression())
-		write(`)`)
-		return []byte(b.String())
-	})
-	if len(evalErrors) != 0 {
-		return nil, fmt.Errorf("errors during evaluation: %v", evalErrors)
+	// check for context expiry before evaluating
+	select {
+	default:
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
-	de.Rolled = string(rolledBytes)
 
-	// populate the expression object with the roll and function data
-	exp, err := eval.NewEvaluableExpressionWithFunctions(de.Rolled, DiceFunctions)
+	root, err := ast.ParseString(expression, false)
 	if err != nil {
 		return nil, err
 	}
-	if exp == nil {
+	if root == nil {
 		return nil, ErrNilExpression
 	}
 
-	// get and set the result
-	result, err := exp.Evaluate(nil)
+	trace, err := root.Trace(ctx)
 	if err != nil {
-		return nil, dice.ErrInvalidExpression
+		return nil, err
 	}
-	if result == nil {
+	if trace == nil {
 		return de, ErrNilResult
 	}
 
-	// result should be a float
-	var ok bool
-	if de.Result, ok = result.(float64); !ok {
-		return de, fmt.Errorf("result %v not a float", err)
-	}
+	de.Trace = trace
+	de.Result = trace.Value
+	de.Rolled = trace.String()
+	de.Dice = append(de.Dice, trace.DiceGroups()...)
 
 	return de, nil
 }

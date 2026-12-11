@@ -6,6 +6,8 @@ import (
 	"github.com/travis-g/dice"
 )
 
+var _ Tracer = (*Root)(nil)
+
 // TestEvaluateRoot tests that expressions evaluate in general. It does not test
 // the correctness of the evaluation, only that expressions can be evaluated as
 // expected.
@@ -27,8 +29,13 @@ func TestEvaluateRoot(t *testing.T) {
 		{"max(1,2)", 2, false},
 		{"round(1.5)", 2, false},
 		{"abs(-1)", 1, false},
+		{"abs(0-3)", 3, false},
+		{"max(1 + 2, 0)", 3, false},
+		{"min(1 + 2, 0)", 0, false},
 		{"1d1", 1, false},
+		{"1d0-1", -1, false},
 		{"2d0", 0, false},
+		{"2d0-1d0", 0, false},
 		{"2d1d1", 1, false},
 		{"2d1k1", 1, false},
 		{"2d1d", 1, false},

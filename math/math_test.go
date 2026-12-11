@@ -211,6 +211,10 @@ func TestEvaluate(t *testing.T) {
 		{"3barBAr", 2},
 		{"3bar+dfoo", 4},
 		{"bazbar", 0},
+		{"4d0-3d0+30", 30},
+		{"2d0-1", -1},
+		{"abs(0-3)", 3},
+		{"floor(max(d0,d0)/2+3)", 3},
 	}
 	var de *ExpressionResult
 	for _, tc := range testCases {

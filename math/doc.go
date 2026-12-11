@@ -11,8 +11,8 @@ operations:
 	Multiplication, division, and modulus from left to right,
 	Addition and subtraction from left to right
 
-The math package currently relies heavily on
-https://github.com/Knetic/govaluate.
+Expressions are parsed and evaluated by the ast package using direct AST
+traversal; no external expression evaluator is used.
 
 # Benchmarks
 

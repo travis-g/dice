@@ -4,26 +4,39 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/travis-g/dice"
 )
 
-// Evaluate computes the numeric result of the AST rooted at a Root node.
-// Query values are resolved from context parameters or query options, and dice
-// notation is rolled using the dice package.
-func (r *Root) Evaluate(ctx context.Context) (float64, error) {
+// Trace evaluates the AST rooted at a Root node and returns the full evaluation
+// trace. Query values are resolved from context parameters or query options,
+// and dice notation is rolled using the dice package.
+func (r *Root) Trace(ctx context.Context) (*EvaluationTrace, error) {
 	if r == nil {
-		return 0, ErrInvalidStructField
+		return nil, ErrInvalidStructField
 	}
 	// ensure the context has a roll counter and maximum rolls, if not present
 	ctx = dice.NewContextFromContext(ctx)
 	if r.Expr == nil {
+		return &EvaluationTrace{}, nil
+	}
+	return r.Expr.evaluate(ctx)
+}
+
+// Evaluate computes the numeric result of the AST rooted at a Root node.
+// Query values are resolved from context parameters or query options, and dice
+// notation is rolled using the dice package.
+func (r *Root) Evaluate(ctx context.Context) (float64, error) {
+	trace, err := r.Trace(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if trace == nil {
 		return 0, nil
 	}
-	return r.Expr.Evaluate(ctx)
+	return trace.Value, nil
 }
 
 func (r *Root) Resolve(ctx context.Context) (Node, error) {
@@ -39,31 +52,45 @@ func (r *Root) Resolve(ctx context.Context) (Node, error) {
 }
 
 func (e *Expr) Evaluate(ctx context.Context) (float64, error) {
-	if e == nil || e.L == nil {
-		return 0, ErrInvalidStructField
-	}
-	values := make([]float64, 0, len(e.R)+1)
-	ops := make([]string, 0, len(e.R))
-
-	first, err := e.L.Evaluate(ctx)
+	trace, err := e.evaluate(ctx)
 	if err != nil {
 		return 0, err
 	}
-	values = append(values, first)
+	if trace == nil {
+		return 0, nil
+	}
+	return trace.Value, nil
+}
+
+func (e *Expr) evaluate(ctx context.Context) (*EvaluationTrace, error) {
+	if e == nil || e.L == nil {
+		return nil, ErrInvalidStructField
+	}
+	first, err := e.L.evaluate(ctx)
+	if err != nil {
+		return nil, err
+	}
+	values := make([]exprValue, 0, len(e.R)+1)
+	values = append(values, exprValue{value: first.Value, trace: first})
+	ops := make([]string, 0, len(e.R))
 
 	for _, opTerm := range e.R {
 		if opTerm == nil || opTerm.Term == nil {
-			return 0, ErrInvalidStructField
+			return nil, ErrInvalidStructField
 		}
-		operand, err := opTerm.Term.Evaluate(ctx)
+		term, err := opTerm.Term.evaluate(ctx)
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
-		values = append(values, operand)
+		values = append(values, exprValue{value: term.Value, trace: term})
 		ops = append(ops, opTerm.Op)
 	}
 
-	return evaluateExpressionValues(values, ops)
+	result, err := evaluateValues(values, ops)
+	if err != nil {
+		return nil, err
+	}
+	return result.trace, nil
 }
 
 func (e *Expr) Resolve(ctx context.Context) (Node, error) {
@@ -87,23 +114,46 @@ func (e *Expr) Resolve(ctx context.Context) (Node, error) {
 }
 
 func (f *Func) Evaluate(ctx context.Context) (float64, error) {
-	if f == nil {
-		return 0, ErrInvalidStructField
+	trace, err := f.evaluate(ctx)
+	if err != nil {
+		return 0, err
 	}
+	if trace == nil {
+		return 0, nil
+	}
+	return trace.Value, nil
+}
+
+func (f *Func) evaluate(ctx context.Context) (*EvaluationTrace, error) {
+	if f == nil {
+		return nil, ErrInvalidStructField
+	}
+	children := make([]*EvaluationTrace, 0)
 	args := make([]float64, 0)
 	if f.Args != nil {
 		for _, arg := range f.Args.Arg {
 			if arg == nil {
-				return 0, ErrInvalidStructField
+				return nil, ErrInvalidStructField
 			}
-			value, err := arg.Evaluate(ctx)
+			child, err := arg.evaluate(ctx)
 			if err != nil {
-				return 0, err
+				return nil, err
 			}
-			args = append(args, value)
+			children = append(children, child)
+			args = append(args, child.Value)
 		}
 	}
-	return evaluateFunction(strings.ToLower(f.Name), args)
+	name := strings.ToLower(f.Name)
+	value, err := evaluateFunction(name, args)
+	if err != nil {
+		return nil, err
+	}
+	return &EvaluationTrace{
+		Expression: f.String(),
+		Value:      value,
+		Op:         name,
+		Children:   children,
+	}, nil
 }
 
 func (f *Func) Resolve(ctx context.Context) (Node, error) {
@@ -114,16 +164,27 @@ func (f *Func) Resolve(ctx context.Context) (Node, error) {
 }
 
 func (q *Query) Evaluate(ctx context.Context) (float64, error) {
+	trace, err := q.evaluate(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if trace == nil {
+		return 0, nil
+	}
+	return trace.Value, nil
+}
+
+func (q *Query) evaluate(ctx context.Context) (*EvaluationTrace, error) {
 	if q == nil {
-		return 0, ErrInvalidStructField
+		return nil, ErrInvalidStructField
 	}
 
 	if value, ok := resolveQueryParameter(ctx, q.Name); ok {
-		return evaluateExpressionString(ctx, value)
+		return q.traceResolved(ctx, value)
 	}
 
 	if len(q.Options) == 0 {
-		return 0, fmt.Errorf("unresolved query %q", q.Name)
+		return nil, fmt.Errorf("unresolved query %q", q.Name)
 	}
 
 	option := q.Options[0]
@@ -132,9 +193,22 @@ func (q *Query) Evaluate(ctx context.Context) (float64, error) {
 		value = strings.TrimSpace(option.OptionLabel)
 	}
 	if value == "" {
-		return 0, fmt.Errorf("query %q has no resolvable option", q.Name)
+		return nil, fmt.Errorf("query %q has no resolvable option", q.Name)
 	}
-	return evaluateExpressionString(ctx, value)
+	return q.traceResolved(ctx, value)
+}
+
+func (q *Query) traceResolved(ctx context.Context, expression string) (*EvaluationTrace, error) {
+	child, err := evaluateExpressionString(ctx, expression)
+	if err != nil {
+		return nil, err
+	}
+	return &EvaluationTrace{
+		Expression: q.String(),
+		Value:      child.Value,
+		Op:         "?{}",
+		Children:   []*EvaluationTrace{child},
+	}, nil
 }
 
 func (q *Query) Resolve(ctx context.Context) (Node, error) {
@@ -185,16 +259,39 @@ func (ot *OpTerm) Resolve(ctx context.Context) (Node, error) {
 }
 
 func (t *Term) Evaluate(ctx context.Context) (float64, error) {
+	trace, err := t.evaluate(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if trace == nil {
+		return 0, nil
+	}
+	return trace.Value, nil
+}
+
+func (t *Term) evaluate(ctx context.Context) (*EvaluationTrace, error) {
 	if t == nil {
-		return 0, ErrInvalidStructField
+		return nil, ErrInvalidStructField
 	}
 	switch {
 	case t.Subexpr != nil:
-		return t.Subexpr.Evaluate(ctx)
+		inner, err := t.Subexpr.evaluate(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return &EvaluationTrace{
+			Expression: t.String(),
+			Value:      inner.Value,
+			Op:         "()",
+			Children:   []*EvaluationTrace{inner},
+		}, nil
 	case t.Query != nil:
-		return t.Query.Evaluate(ctx)
+		return t.Query.evaluate(ctx)
 	case t.Number != nil:
-		return *t.Number, nil
+		return &EvaluationTrace{
+			Expression: t.String(),
+			Value:      *t.Number,
+		}, nil
 	case t.Dice != nil:
 		var notation strings.Builder
 		notation.WriteString(t.Dice.String())
@@ -206,20 +303,28 @@ func (t *Term) Evaluate(ctx context.Context) (float64, error) {
 		}
 		props, err := dice.ParseNotation(ctx, notation.String())
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
 		group, err := dice.NewRollerGroup(&props)
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
 		if err := group.FullRoll(ctx); err != nil {
-			return 0, err
+			return nil, err
 		}
-		return group.Total(ctx)
+		total, err := group.Total(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return &EvaluationTrace{
+			Expression: t.String(),
+			Value:      total,
+			Dice:       group,
+		}, nil
 	case t.Func != nil:
-		return t.Func.Evaluate(ctx)
+		return t.Func.evaluate(ctx)
 	default:
-		return 0, ErrInvalidStructField
+		return nil, ErrInvalidStructField
 	}
 }
 
@@ -257,81 +362,87 @@ func (gm *GroupModifier) Resolve(ctx context.Context) (Node, error) {
 	return gm, nil
 }
 
+// exprValue pairs an evaluated value with the trace that produced it.
+type exprValue struct {
+	value float64
+	trace *EvaluationTrace
+}
+
 func evaluateExpressionValues(values []float64, ops []string) (float64, error) {
-	if len(values) == 0 {
-		return 0, ErrInvalidStructField
+	vals := make([]exprValue, len(values))
+	for i, value := range values {
+		vals[i] = exprValue{value: value}
 	}
-	if len(values) != len(ops)+1 {
-		return 0, ErrInvalidStructField
+	result, err := evaluateValues(vals, ops)
+	if err != nil {
+		return 0, err
 	}
+	return result.value, nil
+}
 
-	highPrecedence := map[string]bool{"**": true, "^": true}
-	midPrecedence := map[string]bool{"*": true, "/": true, "%": true}
-	lowPrecedence := map[string]bool{"+": true, "-": true}
-	shiftPrecedence := map[string]bool{"<<": true, ">>": true}
+func evaluateValues(vals []exprValue, ops []string) (exprValue, error) {
+	if len(vals) == 0 {
+		return exprValue{}, ErrInvalidStructField
+	}
+	if len(vals) != len(ops)+1 {
+		return exprValue{}, ErrInvalidStructField
+	}
+	ops = append([]string(nil), ops...)
 
-	// Exponentiation
+	// Exponentiation is right-associative.
 	for i := len(ops) - 1; i >= 0; i-- {
-		if highPrecedence[ops[i]] {
-			result, err := evaluateOperator(values[i], ops[i], values[i+1])
-			if err != nil {
-				return 0, err
-			}
-			values[i] = result
-			values = append(values[:i+1], values[i+2:]...)
-			ops = append(ops[:i], ops[i+1:]...)
-		}
-	}
-
-	// Multiplication, division, modulo
-	for i := 0; i < len(ops); {
-		if midPrecedence[ops[i]] {
-			result, err := evaluateOperator(values[i], ops[i], values[i+1])
-			if err != nil {
-				return 0, err
-			}
-			values[i] = result
-			values = append(values[:i+1], values[i+2:]...)
-			ops = append(ops[:i], ops[i+1:]...)
+		if opPrecedence(ops[i]) != 4 {
 			continue
 		}
-		i++
-	}
-
-	// Addition, subtraction
-	for i := 0; i < len(ops); {
-		if lowPrecedence[ops[i]] {
-			result, err := evaluateOperator(values[i], ops[i], values[i+1])
-			if err != nil {
-				return 0, err
-			}
-			values[i] = result
-			values = append(values[:i+1], values[i+2:]...)
-			ops = append(ops[:i], ops[i+1:]...)
-			continue
+		combined, err := evaluateOperatorAt(vals, i, ops[i])
+		if err != nil {
+			return exprValue{}, err
 		}
-		i++
+		vals[i] = combined
+		vals = append(vals[:i+1], vals[i+2:]...)
+		ops = append(ops[:i], ops[i+1:]...)
 	}
 
-	// Bit shifts
-	for i := 0; i < len(ops); {
-		if shiftPrecedence[ops[i]] {
-			result, err := evaluateOperator(values[i], ops[i], values[i+1])
-			if err != nil {
-				return 0, err
+	// Multiplication, division, and modulus, then addition and subtraction,
+	// then bit shifts.
+	for _, precedence := range []int{3, 2, 1} {
+		for i := 0; i < len(ops); {
+			if opPrecedence(ops[i]) != precedence {
+				i++
+				continue
 			}
-			values[i] = result
-			values = append(values[:i+1], values[i+2:]...)
+			combined, err := evaluateOperatorAt(vals, i, ops[i])
+			if err != nil {
+				return exprValue{}, err
+			}
+			vals[i] = combined
+			vals = append(vals[:i+1], vals[i+2:]...)
 			ops = append(ops[:i], ops[i+1:]...)
-			continue
 		}
-		i++
 	}
 
-	if len(values) != 1 {
-		return 0, ErrInvalidStructField
+	if len(vals) != 1 {
+		return exprValue{}, ErrInvalidStructField
 	}
-	return values[0], nil
+	return vals[0], nil
+}
+
+func evaluateOperatorAt(vals []exprValue, i int, op string) (exprValue, error) {
+	result, err := evaluateOperator(vals[i].value, op, vals[i+1].value)
+	if err != nil {
+		return exprValue{}, err
+	}
+	combined := exprValue{value: result}
+	if vals[i].trace != nil && vals[i+1].trace != nil {
+		left, right := vals[i].trace, vals[i+1].trace
+		combined.trace = &EvaluationTrace{
+			Expression: "(" + left.Expression + op + right.Expression + ")",
+			Value:      result,
+			Op:         op,
+			Children:   []*EvaluationTrace{left, right},
+		}
+	}
+	return combined, nil
 }
 
 func evaluateOperator(left float64, op string, right float64) (float64, error) {
@@ -363,43 +474,6 @@ func evaluateOperator(left float64, op string, right float64) (float64, error) {
 	}
 }
 
-func evaluateFunction(name string, args []float64) (float64, error) {
-	switch name {
-	case "abs":
-		if len(args) != 1 {
-			return 0, ErrInvalidArgCount
-		}
-		return math.Abs(args[0]), nil
-	case "ceil":
-		if len(args) != 1 {
-			return 0, ErrInvalidArgCount
-		}
-		return math.Ceil(args[0]), nil
-	case "floor":
-		if len(args) != 1 {
-			return 0, ErrInvalidArgCount
-		}
-		return math.Floor(args[0]), nil
-	case "max":
-		if len(args) < 1 {
-			return 0, ErrNotEnoughArgs
-		}
-		return slices.Max(args), nil
-	case "min":
-		if len(args) < 1 {
-			return 0, ErrNotEnoughArgs
-		}
-		return slices.Min(args), nil
-	case "round":
-		if len(args) != 1 {
-			return 0, ErrInvalidArgCount
-		}
-		return math.Round(args[0]), nil
-	default:
-		return 0, fmt.Errorf("unknown function %q", name)
-	}
-}
-
 func resolveQueryParameter(ctx context.Context, name string) (string, bool) {
 	if ctx == nil {
 		return "", false
@@ -419,17 +493,17 @@ func resolveQueryParameter(ctx context.Context, name string) (string, bool) {
 	return "", false
 }
 
-func evaluateExpressionString(ctx context.Context, expression string) (float64, error) {
+func evaluateExpressionString(ctx context.Context, expression string) (*EvaluationTrace, error) {
 	expression = strings.TrimSpace(expression)
 	if expression == "" {
-		return 0, ErrInvalidStructField
+		return nil, ErrInvalidStructField
 	}
 	root, err := ParseString(expression, false)
 	if err == nil {
-		return root.Evaluate(ctx)
+		return root.Trace(ctx)
 	}
 	if value, err2 := strconv.ParseFloat(expression, 64); err2 == nil {
-		return value, nil
+		return &EvaluationTrace{Expression: expression, Value: value}, nil
 	}
-	return 0, fmt.Errorf("unable to evaluate expression %q: %w", expression, err)
+	return nil, fmt.Errorf("unable to evaluate expression %q: %w", expression, err)
 }

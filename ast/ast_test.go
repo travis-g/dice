@@ -62,7 +62,7 @@ func TestTerm_String(t *testing.T) {
 		{&Term{Dice: &Dice{Count: ptr(2), Fudge: true}}, "2dF", false},
 		{&Term{Dice: &Dice{Count: ptr(2), Size: ptr(6)}}, "2d6", false},
 		{&Term{Dice: &Dice{Count: ptr(2), Size: ptr(8)}, Label: ptr("test")}, "2d8[test]", false},
-		{&Term{Func: &Func{Name: "foo", Args: &Args{Arg: []*Term{{Number: ptr(1.0)}}}}}, "foo(1)", false},
+		{&Term{Func: &Func{Name: "foo", Args: &Args{Arg: []*Expr{{L: &Term{Number: ptr(1.0)}}}}}}, "foo(1)", false},
 		{&Term{Func: &Func{Name: "foo"}}, "foo()", false},
 		{&Term{GroupModifier: []*GroupModifier{{Failure: true, CompareOp: ptr("<"), Value: ptr(19)}}}, "f<19", false},
 		{&Term{Label: ptr("test")}, "[test]", false},

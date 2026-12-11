@@ -169,10 +169,10 @@ func (f *Func) String() string {
 	return buf.String()
 }
 
-// Args is a list of [Term] arguments to a function call with each argument
+// Args is a list of expression arguments to a function call with each argument
 // separated by a comma.
 type Args struct {
-	Arg []*Term `parser:"@@ (',' @@)*"`
+	Arg []*Expr `parser:"@@ (',' @@)*"`
 }
 
 // String returns the string representation of the function arguments.
@@ -402,7 +402,10 @@ var rules = lexer.Rules{
 		{Name: "CriticalFailure", Pattern: `(?i)cf`, Action: lexer.Push("Comparison")},
 		{Name: "Explode", Pattern: `(?i)![!p]?`, Action: lexer.Push("Comparison")},
 		{Name: "Failure", Pattern: `(?i)f`, Action: lexer.Push("Comparison")}, // TODO: GroupComparison?
-		lexer.Include("Comparison"),                                           // GroupModifier
+		// Group modifiers may omit the leading failure marker. Only lex the
+		// comparison operator here: a bare negative number is arithmetic
+		// subtraction, not a comparison value.
+		{Name: "ComparisonOp", Pattern: `[<>=]`, Action: lexer.Push("ModifierValue")},
 		lexer.Return(),
 	},
 	"Comparison": {

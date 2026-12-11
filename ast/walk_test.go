@@ -27,7 +27,7 @@ func TestWalk_Traversal(t *testing.T) {
 	}{
 		{"number", "1", []string{"Root", "Expr", "Term"}},
 		{"dice", "d6", []string{"Root", "Expr", "Term", "Dice"}},
-		{"function", "min(1, 2)", []string{"Root", "Expr", "Term", "Func", "Args", "Term", "Term"}},
+		{"function", "min(1, 2)", []string{"Root", "Expr", "Term", "Func", "Args", "Expr", "Term", "Expr", "Term"}},
 		{"nested expression", "1 + 2 * (3 + 4)", []string{"Root", "Expr", "Term", "OpTerm", "Term", "OpTerm", "Term", "Expr", "Term", "OpTerm", "Term"}},
 	}
 	for _, tt := range tests {
@@ -156,7 +156,7 @@ func TestArgs_Evaluate(t *testing.T) {
 	}{
 		{"nil", nil, 0, ErrInvalidStructField},
 		{"empty", &Args{}, 0, ErrInvalidStructField},
-		{"single", &Args{Arg: []*Term{{Number: ptr(2.5)}}}, 2.5, nil},
+		{"single", &Args{Arg: []*Expr{{L: &Term{Number: ptr(2.5)}}}}, 2.5, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
