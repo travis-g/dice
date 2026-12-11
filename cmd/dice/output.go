@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/ryanuber/columnize"
-	"github.com/urfave/cli"
 	"gopkg.in/yaml.v2"
 )
 
@@ -27,26 +26,26 @@ func field(i interface{}, name string) (interface{}, error) {
 // output prints an interface based on the desired format, optionally narrowed
 // to the field named by the field flag. An empty field flag prints the whole
 // value.
-func output(c *cli.Context, i interface{}) (string, error) {
-	if name := c.String("field"); name != "" {
-		return outputField(c, i, name)
+func output(o options, i interface{}) (string, error) {
+	if name := o.field; name != "" {
+		return outputField(o, i, name)
 	}
-	return format(c, i)
+	return format(o, i)
 }
 
 // outputField prints a given field from a provided interface using a provided
 // context's format.
-func outputField(c *cli.Context, i interface{}, name string) (string, error) {
+func outputField(o options, i interface{}, name string) (string, error) {
 	val, err := field(i, name)
 	if err != nil {
 		return "", err
 	}
-	return format(c, val)
+	return format(o, val)
 }
 
 // format prints an interface based on the desired output format.
-func format(c *cli.Context, i interface{}) (string, error) {
-	switch f := strings.ToLower(c.String("format")); f {
+func format(o options, i interface{}) (string, error) {
+	switch f := strings.ToLower(o.format); f {
 	case "":
 		return fmt.Sprintf("%v", i), nil
 	case "table":

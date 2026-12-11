@@ -67,7 +67,7 @@ func TestEvalCommand(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx := testContext(t, tt.field, tt.format, tt.args...)
+			ctx := options{tt.format, tt.field, tt.args}
 			got, err := captureStdout(t, func() error { return evalCommand(ctx) })
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("evalCommand() error = %v, wantErr %v", err, tt.wantErr)
@@ -94,7 +94,7 @@ func TestRollCommand(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx := testContext(t, tt.field, tt.format, tt.args...)
+			ctx := options{tt.format, tt.field, tt.args}
 			got, err := captureStdout(t, func() error { return rollCommand(ctx) })
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("rollCommand() error = %v, wantErr %v", err, tt.wantErr)

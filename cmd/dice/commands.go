@@ -12,21 +12,20 @@ import (
 	"github.com/chzyer/readline"
 	"github.com/travis-g/dice"
 	"github.com/travis-g/dice/math"
-	"github.com/urfave/cli"
 )
 
 // evalCommand will evaluate the first argument it is provided as a
 // math.DiceExpression and print the result or return any errors during
 // evaluation.
-func evalCommand(c *cli.Context) error {
+func evalCommand(o options) error {
 	ctx := dice.NewContextFromContext(context.Background())
 
-	eval := c.Args().Get(0)
+	eval := o.arg(0)
 	exp, err := math.EvaluateExpression(ctx, eval)
 	if err != nil {
 		return err
 	}
-	out, err := output(c, exp)
+	out, err := output(o, exp)
 	if err != nil {
 		return err
 	}
@@ -36,10 +35,10 @@ func evalCommand(c *cli.Context) error {
 
 // rollCommand is a command that will create a Dice from the first argument
 // passed and roll it, printing the result.
-func rollCommand(c *cli.Context) error {
+func rollCommand(o options) error {
 	ctx := dice.NewContextFromContext(context.Background())
 
-	roll := c.Args().Get(0)
+	roll := o.arg(0)
 	props, err := dice.ParseNotation(ctx, roll)
 	if err != nil {
 		return err
@@ -49,7 +48,7 @@ func rollCommand(c *cli.Context) error {
 	if err != nil {
 		return err
 	}
-	out, err := output(c, group)
+	out, err := output(o, group)
 	if err != nil {
 		return err
 	}
@@ -100,12 +99,12 @@ func (c *replCompleter) add(line string) {
 }
 
 // replCommand is a command that will initiate a dice REPL.
-func replCommand(c *cli.Context) error {
+func replCommand(o options) error {
 	// Check if data was piped through Stdin, or if the REPL is interactive
 	in, _ := os.Stdin.Stat()
 	interactive := ((in.Mode() & os.ModeCharDevice) != 0)
 	if !interactive {
-		return replScanner(c)
+		return replScanner(o)
 	}
 
 	completer := &replCompleter{}
@@ -142,7 +141,7 @@ func replCommand(c *cli.Context) error {
 
 		completer.add(line)
 
-		out, err := evalLine(c, line)
+		out, err := evalLine(o, line)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			continue
@@ -154,14 +153,14 @@ func replCommand(c *cli.Context) error {
 
 // replScanner reads dice expressions line-by-line from a non-interactive
 // stdin, such as piped input.
-func replScanner(c *cli.Context) error {
+func replScanner(o options) error {
 	scanner := bufio.NewScanner(os.Stdin)
 	for scanner.Scan() {
 		line := scanner.Text()
 		if line == "exit" {
 			return nil
 		}
-		out, err := evalLine(c, line)
+		out, err := evalLine(o, line)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			continue
@@ -172,7 +171,7 @@ func replScanner(c *cli.Context) error {
 }
 
 // evalLine evaluates one line of input and formats the result.
-func evalLine(c *cli.Context, line string) (string, error) {
+func evalLine(o options, line string) (string, error) {
 	ctx := dice.NewContextFromContext(context.Background())
 	ctx, cancel := context.WithTimeout(ctx, replTimeout)
 	defer cancel()
@@ -181,5 +180,5 @@ func evalLine(c *cli.Context, line string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return output(c, exp)
+	return output(o, exp)
 }
