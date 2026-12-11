@@ -54,6 +54,13 @@ type Roller interface {
 	ToGraphviz() string
 }
 
+// Markdowner is an optional interface for a Roller that can render itself as
+// Markdown, for example to bold critical successes in a chat client.
+type Markdowner interface {
+	// Markdown returns a Markdown representation of the object.
+	Markdown() string
+}
+
 // A RollerProperties object is the set of properties (usually extracted from a
 // notation) that should be used to define a Die or group of like dice (a slice
 // of multiple Die).
