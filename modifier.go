@@ -29,6 +29,60 @@ func (m ModifierList) String() string {
 	return b.String()
 }
 
+// Modifier type discriminators included in JSON encodings of modifiers.
+const (
+	ModifierTypeReroll          = "reroll"
+	ModifierTypeExplode         = "explode"
+	ModifierTypeDropKeep        = "dropkeep"
+	ModifierTypeSort            = "sort"
+	ModifierTypeCriticalSuccess = "critical_success"
+	ModifierTypeCriticalFailure = "critical_failure"
+)
+
+// UnmarshalJSON decodes a JSON list of modifiers, using each element's type
+// property to determine the concrete modifier type.
+func (m *ModifierList) UnmarshalJSON(data []byte) error {
+	var raws []json.RawMessage
+	if err := json.Unmarshal(data, &raws); err != nil {
+		return errors.Wrap(err, "error unmarshaling json to ModifierList")
+	}
+
+	mods := make(ModifierList, len(raws))
+	for i, raw := range raws {
+		var disc struct {
+			Type string `json:"type"`
+		}
+		if err := json.Unmarshal(raw, &disc); err != nil {
+			return errors.Wrap(err, "error unmarshaling modifier type")
+		}
+
+		var mod Modifier
+		switch disc.Type {
+		case ModifierTypeReroll:
+			mod = new(RerollModifier)
+		case ModifierTypeExplode:
+			mod = new(ExplodeModifier)
+		case ModifierTypeDropKeep:
+			mod = new(DropKeepModifier)
+		case ModifierTypeSort:
+			mod = new(SortModifier)
+		case ModifierTypeCriticalSuccess:
+			mod = new(CriticalSuccessModifier)
+		case ModifierTypeCriticalFailure:
+			mod = new(CriticalFailureModifier)
+		default:
+			return fmt.Errorf("unknown modifier type %q", disc.Type)
+		}
+		if err := json.Unmarshal(raw, mod); err != nil {
+			return errors.Wrapf(err, "error unmarshaling %s modifier", disc.Type)
+		}
+		mods[i] = mod
+	}
+
+	*m = mods
+	return nil
+}
+
 // CompareOp is an comparison operator usable in modifiers.
 type CompareOp int
 
@@ -114,7 +168,7 @@ func (m *RerollModifier) MarshalJSON() ([]byte, error) {
 		Type string `json:"type"`
 		*alias
 	}{
-		Type:  "reroll",
+		Type:  ModifierTypeReroll,
 		alias: (*alias)(m),
 	})
 }
@@ -257,7 +311,7 @@ func (d *DropKeepModifier) MarshalJSON() ([]byte, error) {
 		Type string `json:"type"`
 		*alias
 	}{
-		Type:  "dropkeep",
+		Type:  ModifierTypeDropKeep,
 		alias: (*alias)(d),
 	})
 }
@@ -324,7 +378,7 @@ func (m *CriticalSuccessModifier) MarshalJSON() ([]byte, error) {
 		Type string `json:"type"`
 		*alias
 	}{
-		Type:  "critical_success",
+		Type:  ModifierTypeCriticalSuccess,
 		alias: (*alias)(m),
 	})
 }
@@ -341,6 +395,14 @@ func (m *CriticalSuccessModifier) String() string {
 	return b.String()
 }
 
+// Apply applies a critical success modifier to a Roller. Currently a no-op.
+func (m *CriticalSuccessModifier) Apply(ctx context.Context, r Roller) error {
+	if m == nil {
+		return errors.New("nil modifier")
+	}
+	return nil
+}
+
 // A CriticalFailureModifier shifts or sets the compare point/range used to
 // classify a die's result as a critical failure.
 type CriticalFailureModifier struct {
@@ -355,7 +417,7 @@ func (m *CriticalFailureModifier) MarshalJSON() ([]byte, error) {
 		Type string `json:"type"`
 		*alias
 	}{
-		Type:  "critical_failure",
+		Type:  ModifierTypeCriticalFailure,
 		alias: (*alias)(m),
 	})
 }
@@ -370,6 +432,14 @@ func (m *CriticalFailureModifier) String() string {
 	}
 	write(strconv.Itoa(m.Target))
 	return b.String()
+}
+
+// Apply applies a critical failure modifier to a Roller. Currently a no-op.
+func (m *CriticalFailureModifier) Apply(ctx context.Context, r Roller) error {
+	if m == nil {
+		return errors.New("nil modifier")
+	}
+	return nil
 }
 
 // SortDirection is a possible direction for sorting dice.
@@ -394,7 +464,7 @@ func (s *SortModifier) MarshalJSON() ([]byte, error) {
 		Type string `json:"type"`
 		*alias
 	}{
-		Type:  "sort",
+		Type:  ModifierTypeSort,
 		alias: (*alias)(s),
 	})
 }
@@ -435,7 +505,7 @@ func (m *ExplodeModifier) MarshalJSON() ([]byte, error) {
 		Type string `json:"type"`
 		*alias
 	}{
-		Type:  "explode",
+		Type:  ModifierTypeExplode,
 		alias: (*alias)(m),
 	})
 }

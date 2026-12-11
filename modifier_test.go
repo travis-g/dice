@@ -3,12 +3,16 @@ package dice
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"testing"
 )
 
 var _ = Modifier(&RerollModifier{})
 var _ = Modifier(&DropKeepModifier{})
 var _ = Modifier(&ExplodeModifier{})
+var _ = Modifier(&SortModifier{})
+var _ = Modifier(&CriticalSuccessModifier{})
+var _ = Modifier(&CriticalFailureModifier{})
 
 func TestExplodeModifier_Valid(t *testing.T) {
 	tests := []struct {
@@ -44,7 +48,7 @@ func TestExplodeModifier_Valid(t *testing.T) {
 func TestModifier_MarshalJSON(t *testing.T) {
 	tests := []struct {
 		name string
-		m    interface{}
+		m    Modifier
 		want string
 	}{
 		{"reroll", &RerollModifier{CompareTarget: &CompareTarget{Compare: EQL, Target: 1}}, "reroll"},
@@ -66,6 +70,65 @@ func TestModifier_MarshalJSON(t *testing.T) {
 			}
 			if got["type"] != tt.want {
 				t.Errorf("%T type = %v, want %v", tt.m, got["type"], tt.want)
+			}
+		})
+	}
+}
+
+func TestModifierList_UnmarshalJSON(t *testing.T) {
+	want := ModifierList{
+		&RerollModifier{CompareTarget: &CompareTarget{Compare: EQL, Target: 1}, Once: true},
+		&ExplodeModifier{CompareTarget: &CompareTarget{Compare: GEQ, Target: 6}, Once: true},
+		&DropKeepModifier{Method: DropKeepMethodDropLowest, Num: 2},
+		&SortModifier{Direction: SortDirectionDescending},
+		&CriticalSuccessModifier{CompareTarget: &CompareTarget{Compare: EQL, Target: 20}},
+		&CriticalFailureModifier{CompareTarget: &CompareTarget{Compare: EQL, Target: 1}},
+	}
+	tests := []struct {
+		name string
+		data []byte
+		want ModifierList
+	}{
+		{"round trip", nil, want},
+		{
+			"explicit",
+			[]byte(`[{"type":"reroll","compare":"=","target":1,"once":true},{"type":"explode","compare":">=","target":6,"once":true},{"type":"dropkeep","op":"dl","num":2},{"type":"sort","direction":1},{"type":"critical_success","compare":"=","target":20},{"type":"critical_failure","compare":"=","target":1}]`),
+			want,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.data == nil {
+				var err error
+				if tt.data, err = json.Marshal(want); err != nil {
+					t.Fatalf("json.Marshal(ModifierList) error = %v", err)
+				}
+			}
+			var got ModifierList
+			if err := json.Unmarshal(tt.data, &got); err != nil {
+				t.Fatalf("json.Unmarshal(%s) error = %v", tt.data, err)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("ModifierList.UnmarshalJSON(%s) = %v, want %v", tt.data, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestModifierList_UnmarshalJSON_Errors(t *testing.T) {
+	tests := []struct {
+		name string
+		data string
+	}{
+		{"unknown type", `[{"type":"unknown"}]`},
+		{"missing type", `[{"target":1}]`},
+		{"not a list", `{"type":"reroll"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var m ModifierList
+			if err := json.Unmarshal([]byte(tt.data), &m); err == nil {
+				t.Errorf("json.Unmarshal(%s) error = nil, want error", tt.data)
 			}
 		})
 	}
