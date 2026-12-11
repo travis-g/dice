@@ -109,13 +109,13 @@ type RerollModifier struct {
 // MarshalJSON marshals the modifier into JSON and includes an internal type
 // property.
 func (m *RerollModifier) MarshalJSON() ([]byte, error) {
-	type Faux RerollModifier
+	type alias RerollModifier
 	return json.Marshal(&struct {
 		Type string `json:"type"`
-		*Faux
+		*alias
 	}{
-		Type: "reroll",
-		Faux: (*Faux)(m),
+		Type:  "reroll",
+		alias: (*alias)(m),
 	})
 }
 
@@ -249,6 +249,19 @@ type DropKeepModifier struct {
 	Num    int            `json:"num"`
 }
 
+// MarshalJSON marshals the modifier into JSON and includes an internal type
+// property.
+func (d *DropKeepModifier) MarshalJSON() ([]byte, error) {
+	type alias DropKeepModifier
+	return json.Marshal(&struct {
+		Type string `json:"type"`
+		*alias
+	}{
+		Type:  "dropkeep",
+		alias: (*alias)(d),
+	})
+}
+
 func (d *DropKeepModifier) String() string {
 	return string(d.Method)
 }
@@ -303,6 +316,19 @@ type CriticalSuccessModifier struct {
 	*CompareTarget
 }
 
+// MarshalJSON marshals the modifier into JSON and includes an internal type
+// property.
+func (m *CriticalSuccessModifier) MarshalJSON() ([]byte, error) {
+	type alias CriticalSuccessModifier
+	return json.Marshal(&struct {
+		Type string `json:"type"`
+		*alias
+	}{
+		Type:  "critical_success",
+		alias: (*alias)(m),
+	})
+}
+
 func (m *CriticalSuccessModifier) String() string {
 	var b strings.Builder
 	write := b.WriteString
@@ -319,6 +345,19 @@ func (m *CriticalSuccessModifier) String() string {
 // classify a die's result as a critical failure.
 type CriticalFailureModifier struct {
 	*CompareTarget
+}
+
+// MarshalJSON marshals the modifier into JSON and includes an internal type
+// property.
+func (m *CriticalFailureModifier) MarshalJSON() ([]byte, error) {
+	type alias CriticalFailureModifier
+	return json.Marshal(&struct {
+		Type string `json:"type"`
+		*alias
+	}{
+		Type:  "critical_failure",
+		alias: (*alias)(m),
+	})
 }
 
 func (m *CriticalFailureModifier) String() string {
@@ -347,6 +386,19 @@ type SortModifier struct {
 	Direction SortDirection `json:"direction"`
 }
 
+// MarshalJSON marshals the modifier into JSON and includes an internal type
+// property.
+func (s *SortModifier) MarshalJSON() ([]byte, error) {
+	type alias SortModifier
+	return json.Marshal(&struct {
+		Type string `json:"type"`
+		*alias
+	}{
+		Type:  "sort",
+		alias: (*alias)(s),
+	})
+}
+
 func (s *SortModifier) String() string {
 	if s.Direction == SortDirectionDescending {
 		return "sd"
@@ -373,6 +425,19 @@ func (s *SortModifier) Apply(ctx context.Context, r Roller) error {
 type ExplodeModifier struct {
 	*CompareTarget
 	Once bool `json:"once,omitempty"`
+}
+
+// MarshalJSON marshals the modifier into JSON and includes an internal type
+// property.
+func (m *ExplodeModifier) MarshalJSON() ([]byte, error) {
+	type alias ExplodeModifier
+	return json.Marshal(&struct {
+		Type string `json:"type"`
+		*alias
+	}{
+		Type:  "explode",
+		alias: (*alias)(m),
+	})
 }
 
 func (m *ExplodeModifier) String() string {
