@@ -22,7 +22,7 @@ func TestFindCommand(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := ""
-			if cmd := findCommand(tt.name); cmd != nil {
+			if cmd, ok := findCommand(tt.name); ok {
 				got = cmd.name
 			}
 			if got != tt.want {
@@ -35,6 +35,7 @@ func TestFindCommand(t *testing.T) {
 func TestParseOptions(t *testing.T) {
 	tests := []struct {
 		name    string
+		cmd     string // command name; defaults to eval
 		args    []string
 		want    options
 		wantErr bool
@@ -81,13 +82,20 @@ func TestParseOptions(t *testing.T) {
 		},
 		{
 			name: "trace flag",
+			cmd:  "ast",
 			args: []string{"--trace", "1d20"},
 			want: options{trace: true, args: []string{"1d20"}},
 		},
 		{
 			name: "diagram flag",
+			cmd:  "ast",
 			args: []string{"--diagram"},
 			want: options{diagram: true, args: []string{}},
+		},
+		{
+			name:    "trace flag outside ast",
+			args:    []string{"--trace", "1d20"},
+			wantErr: true,
 		},
 		{
 			name:    "unknown flag",
@@ -100,8 +108,12 @@ func TestParseOptions(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var got options
 			var err error
-			_, _ = captureStdout(t, func() error {
-				got, err = parseOptions(command{name: "eval"}, tt.args)
+			name := tt.cmd
+			if name == "" {
+				name = "eval"
+			}
+			_, _, _ = capture(t, func() error {
+				got, err = parseOptions(command{name: name}, tt.args)
 				return nil
 			})
 			if (err != nil) != tt.wantErr {

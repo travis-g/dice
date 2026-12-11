@@ -9,14 +9,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sort"
 	"strings"
 
 	"github.com/travis-g/dice"
 )
-
-func init() {
-	dice.MaxRolls = 10000
-}
 
 const (
 	appName    = "dice"
@@ -55,13 +52,29 @@ type keyValueFlag map[string]string
 
 var _ flag.Value = (*keyValueFlag)(nil)
 
-// String implements flag.Value.
+// String implements flag.Value, returning the pairs as "key=value" joined by
+// commas in sorted key order.
 func (kv *keyValueFlag) String() string {
-	return fmt.Sprintf("%v", map[string]string(*kv))
+	if kv == nil || *kv == nil {
+		return ""
+	}
+	keys := make([]string, 0, len(*kv))
+	for k := range *kv {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	pairs := make([]string, 0, len(keys))
+	for _, k := range keys {
+		pairs = append(pairs, k+"="+(*kv)[k])
+	}
+	return strings.Join(pairs, ",")
 }
 
 // Set implements flag.Value, adding a key=value pair to the map.
 func (kv *keyValueFlag) Set(value string) error {
+	if kv == nil {
+		return errors.New("nil flag value")
+	}
 	parts := strings.SplitN(value, "=", 2)
 	if len(parts) != 2 {
 		return errors.New("expected key=value")
@@ -100,6 +113,7 @@ func (c command) names() string {
 }
 
 func main() {
+	dice.MaxRolls = 10000
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintf(os.Stderr, "%s\n", err)
 		os.Exit(1)
@@ -122,12 +136,12 @@ func run(args []string) error {
 		return nil
 	}
 
-	cmd := findCommand(args[0])
-	if cmd == nil {
+	cmd, ok := findCommand(args[0])
+	if !ok {
 		return fmt.Errorf("unknown command %q", args[0])
 	}
 
-	opts, err := parseOptions(*cmd, args[1:])
+	opts, err := parseOptions(cmd, args[1:])
 	if err == flag.ErrHelp {
 		return nil
 	}
@@ -137,14 +151,14 @@ func run(args []string) error {
 	return cmd.run(opts)
 }
 
-// findCommand returns the command with the given name or alias, or nil.
-func findCommand(name string) *command {
-	for i := range commands {
-		if commands[i].name == name || commands[i].alias == name {
-			return &commands[i]
+// findCommand returns the command with the given name or alias.
+func findCommand(name string) (command, bool) {
+	for _, cmd := range commands {
+		if cmd.name == name || cmd.alias == name {
+			return cmd, true
 		}
 	}
-	return nil
+	return command{}, false
 }
 
 // parseOptions parses the flags of cmd from args. As with the flag package,
@@ -153,7 +167,11 @@ func parseOptions(cmd command, args []string) (options, error) {
 	var opts options
 
 	fs := flag.NewFlagSet(cmd.name, flag.ContinueOnError)
-	fs.SetOutput(os.Stdout)
+	// Explicit help requests print to stdout; parse errors print to stderr.
+	fs.SetOutput(os.Stderr)
+	if wantsHelp(args) {
+		fs.SetOutput(os.Stdout)
+	}
 	fs.Usage = func() {
 		fmt.Fprintf(fs.Output(), "Usage: %s %s [options] [arguments]\n", appName, cmd.name)
 		fs.PrintDefaults()
@@ -162,13 +180,32 @@ func parseOptions(cmd command, args []string) (options, error) {
 	fs.StringVar(&opts.field, "field", "", "output specific field")
 	fs.Var(&opts.params, "param", "key=value parameter pair (repeatable)")
 	fs.Var(&opts.params, "p", "shorthand for --param")
-	fs.BoolVar(&opts.trace, "trace", false, "trace the parser to stderr")
-	fs.BoolVar(&opts.diagram, "diagram", false, "output parser diagram code")
+	if cmd.name == "ast" {
+		fs.BoolVar(&opts.trace, "trace", false, "trace the parser to stderr")
+		fs.BoolVar(&opts.diagram, "diagram", false, "output parser diagram code")
+	}
 	if err := fs.Parse(args); err != nil {
 		return opts, err
 	}
 	opts.args = fs.Args()
 	return opts, nil
+}
+
+// wantsHelp reports whether args request help. As with the flag package,
+// scanning stops at the first non-flag argument.
+func wantsHelp(args []string) bool {
+	for _, arg := range args {
+		switch arg {
+		case "-h", "-help", "--help":
+			return true
+		case "-", "--":
+			return false
+		}
+		if !strings.HasPrefix(arg, "-") {
+			return false
+		}
+	}
+	return false
 }
 
 // printUsage prints the top-level usage.

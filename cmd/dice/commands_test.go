@@ -33,25 +33,42 @@ func TestReplCompleterDo(t *testing.T) {
 	}
 }
 
-// captureStdout runs f, returning what it printed to stdout and its error.
-func captureStdout(t *testing.T, f func() error) (string, error) {
+// capture runs f, returning what it printed to stdout and stderr, and its
+// error. It swaps os.Stdout and os.Stderr, so it must not run in parallel with
+// other tests.
+func capture(t *testing.T, f func() error) (stdout, stderr string, runErr error) {
 	t.Helper()
-	old := os.Stdout
-	r, w, err := os.Pipe()
+	oldOut, oldErr := os.Stdout, os.Stderr
+	rOut, wOut, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	os.Stdout = w
-	runErr := f()
-	w.Close()
-	os.Stdout = old
+	rErr, wErr, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stdout, os.Stderr = wOut, wErr
+	t.Cleanup(func() {
+		os.Stdout, os.Stderr = oldOut, oldErr
+		wOut.Close()
+		wErr.Close()
+	})
+	runErr = f()
+	wOut.Close()
+	wErr.Close()
+	os.Stdout, os.Stderr = oldOut, oldErr
 
-	out, err := io.ReadAll(r)
-	r.Close()
+	outBytes, err := io.ReadAll(rOut)
+	rOut.Close()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(out), runErr
+	errBytes, err := io.ReadAll(rErr)
+	rErr.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(outBytes), string(errBytes), runErr
 }
 
 func TestOptionsContext(t *testing.T) {
@@ -67,7 +84,7 @@ func TestOptionsContext(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx := options{params: tt.params}.context(context.Background())
+			ctx := options{params: tt.params}.withContext(context.Background())
 
 			got, err := dice.CtxParameters(ctx)
 			if (err != nil) != tt.wantErr {
@@ -81,7 +98,7 @@ func TestOptionsContext(t *testing.T) {
 }
 
 func TestEvalCommand(t *testing.T) {
-	got, err := captureStdout(t, func() error {
+	got, _, err := capture(t, func() error {
 		return evalCommand(options{args: []string{"1d1"}, field: "result"})
 	})
 	if err != nil {
@@ -93,7 +110,7 @@ func TestEvalCommand(t *testing.T) {
 }
 
 func TestRollCommand(t *testing.T) {
-	got, err := captureStdout(t, func() error {
+	got, _, err := capture(t, func() error {
 		return rollCommand(options{args: []string{"1d1"}, field: "group", format: "json"})
 	})
 	if err != nil {

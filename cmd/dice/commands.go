@@ -7,7 +7,7 @@ import (
 	"io"
 	"os"
 	"strings"
-	"time"
+	"unicode/utf8"
 
 	"github.com/chzyer/readline"
 	"github.com/travis-g/dice"
@@ -15,13 +15,17 @@ import (
 	"github.com/travis-g/dice/math"
 )
 
-// context returns a request context derived from ctx, ensuring a maximum roll
-// value and roll counter are present and including any parameters supplied as
-// flags.
-func (o options) context(ctx context.Context) context.Context {
+// withContext returns a request context derived from ctx, ensuring a maximum
+// roll value and roll counter are present and including any parameters
+// supplied as flags.
+func (o options) withContext(ctx context.Context) context.Context {
 	ctx = dice.NewContextFromContext(ctx)
 	if len(o.params) > 0 {
-		ctx = context.WithValue(ctx, dice.CtxKeyParameters, map[string]string(o.params))
+		params := make(map[string]string, len(o.params))
+		for k, v := range o.params {
+			params[k] = v
+		}
+		ctx = context.WithValue(ctx, dice.CtxKeyParameters, params)
 	}
 	return ctx
 }
@@ -33,7 +37,7 @@ func (o options) context(ctx context.Context) context.Context {
 // grammar.
 func astCommand(o options) error {
 	if o.diagram {
-		out, err := output(o, ast.Parser.String())
+		out, err := format(o, ast.Parser.String())
 		if err != nil {
 			return err
 		}
@@ -41,7 +45,7 @@ func astCommand(o options) error {
 		return nil
 	}
 
-	ctx := o.context(context.Background())
+	ctx := o.withContext(context.Background())
 
 	expr, err := ast.ParseString(o.arg(0), o.trace)
 	if err != nil {
@@ -67,11 +71,10 @@ func astCommand(o options) error {
 	return nil
 }
 
-// evalCommand will evaluate the first argument it is provided as a
-// math.DiceExpression and print the result or return any errors during
-// evaluation.
+// evalCommand evaluates the first argument it is provided as a dice expression
+// and prints the result or returns any errors during evaluation.
 func evalCommand(o options) error {
-	ctx := o.context(context.Background())
+	ctx := o.withContext(context.Background())
 
 	eval := o.arg(0)
 	exp, err := math.EvaluateExpression(ctx, eval)
@@ -89,14 +92,17 @@ func evalCommand(o options) error {
 // rollCommand is a command that will create a Dice from the first argument
 // passed and roll it, printing the result.
 func rollCommand(o options) error {
-	ctx := o.context(context.Background())
+	ctx := o.withContext(context.Background())
 
 	roll := o.arg(0)
 	props, err := dice.ParseNotation(ctx, roll)
 	if err != nil {
 		return err
 	}
-	group, _ := dice.NewRollerGroup(&props)
+	group, err := dice.NewRollerGroup(&props)
+	if err != nil {
+		return err
+	}
 	err = group.FullRoll(ctx)
 	if err != nil {
 		return err
@@ -110,8 +116,6 @@ func rollCommand(o options) error {
 }
 
 const replPrompt = "dice> "
-
-var replTimeout = time.Second * 5
 
 // replCompleter completes the current input from previously entered lines.
 type replCompleter struct {
@@ -129,15 +133,18 @@ func (c *replCompleter) Do(line []rune, pos int) ([][]rune, int) {
 	}
 
 	var candidates [][]rune
-	seen := make(map[string]bool)
+	seen := make(map[string]struct{})
 	for _, prev := range c.prev {
-		if prev == cur || !strings.HasPrefix(prev, cur) || seen[prev] {
+		if prev == cur || !strings.HasPrefix(prev, cur) {
 			continue
 		}
-		seen[prev] = true
+		if _, dup := seen[prev]; dup {
+			continue
+		}
+		seen[prev] = struct{}{}
 		candidates = append(candidates, []rune(prev[len(cur):]))
 	}
-	return candidates, len(cur)
+	return candidates, utf8.RuneCountInString(cur)
 }
 
 // add records a line for future completion.
@@ -154,8 +161,11 @@ func (c *replCompleter) add(line string) {
 // replCommand is a command that will initiate a dice REPL.
 func replCommand(o options) error {
 	// Check if data was piped through Stdin, or if the REPL is interactive
-	in, _ := os.Stdin.Stat()
-	interactive := ((in.Mode() & os.ModeCharDevice) != 0)
+	in, err := os.Stdin.Stat()
+	if err != nil {
+		return err
+	}
+	interactive := (in.Mode() & os.ModeCharDevice) != 0
 	if !interactive {
 		return replScanner(o)
 	}
@@ -209,9 +219,12 @@ func replCommand(o options) error {
 func replScanner(o options) error {
 	scanner := bufio.NewScanner(os.Stdin)
 	for scanner.Scan() {
-		line := scanner.Text()
+		line := strings.TrimSpace(scanner.Text())
 		if line == "exit" {
 			return nil
+		}
+		if line == "" {
+			continue
 		}
 		out, err := evalLine(o, line)
 		if err != nil {
@@ -225,9 +238,7 @@ func replScanner(o options) error {
 
 // evalLine evaluates one line of input and formats the result.
 func evalLine(o options, line string) (string, error) {
-	ctx := o.context(context.Background())
-	ctx, cancel := context.WithTimeout(ctx, replTimeout)
-	defer cancel()
+	ctx := o.withContext(context.Background())
 
 	exp, err := math.EvaluateExpression(ctx, line)
 	if err != nil {

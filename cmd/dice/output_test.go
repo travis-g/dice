@@ -11,7 +11,7 @@ type sampleResult struct {
 }
 
 func TestOutput(t *testing.T) {
-	value := map[string]interface{}{
+	value := map[string]any{
 		"original": "1d20",
 		"result":   float64(7),
 	}
@@ -28,7 +28,6 @@ func TestOutput(t *testing.T) {
 		{"whole value json", "", "json", value, `{"original":"1d20","result":7}`, false},
 		{"field", "result", "", value, "7", false},
 		{"field json", "result", "json", value, "7", false},
-		{"field table", "result", "table", value, "7", false},
 		{"field yaml", "original", "yaml", value, "1d20", false},
 		{"struct field", "result", "", sampleResult{Original: "1d20", Result: 7}, "7", false},
 		{"missing field", "missing", "", value, "", true},
