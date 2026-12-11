@@ -4,9 +4,12 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"os"
+	"strings"
 	"time"
 
+	"github.com/chzyer/readline"
 	"github.com/travis-g/dice"
 	"github.com/travis-g/dice/math"
 	"github.com/urfave/cli"
@@ -54,47 +57,129 @@ func rollCommand(c *cli.Context) error {
 	return nil
 }
 
-const replPrompt = ">>> "
+const replPrompt = "dice> "
+
+var replTimeout = time.Second * 5
+
+// replCompleter completes the current input from previously entered lines.
+type replCompleter struct {
+	prev []string
+}
+
+var _ readline.AutoCompleter = (*replCompleter)(nil)
+
+// Do implements readline.AutoCompleter, returning the suffixes of previous
+// lines that extend the current input.
+func (c *replCompleter) Do(line []rune, pos int) ([][]rune, int) {
+	cur := string(line[:pos])
+	if cur == "" {
+		return nil, 0
+	}
+
+	var candidates [][]rune
+	seen := make(map[string]bool)
+	for _, prev := range c.prev {
+		if prev == cur || !strings.HasPrefix(prev, cur) || seen[prev] {
+			continue
+		}
+		seen[prev] = true
+		candidates = append(candidates, []rune(prev[len(cur):]))
+	}
+	return candidates, len(cur)
+}
+
+// add records a line for future completion.
+func (c *replCompleter) add(line string) {
+	if n := len(c.prev); n > 0 && c.prev[n-1] == line {
+		return
+	}
+	c.prev = append(c.prev, line)
+	if len(c.prev) > 100 {
+		c.prev = c.prev[1:]
+	}
+}
 
 // replCommand is a command that will initiate a dice REPL.
 func replCommand(c *cli.Context) error {
-	scanner := bufio.NewScanner(os.Stdin)
-
 	// Check if data was piped through Stdin, or if the REPL is interactive
 	in, _ := os.Stdin.Stat()
 	interactive := ((in.Mode() & os.ModeCharDevice) != 0)
-
-	// Begin the REPL:
-	for {
-		// context for each interation
-		ctx := dice.NewContextFromContext(context.Background())
-		if interactive {
-			fmt.Fprint(os.Stderr, replPrompt)
-		}
-		scanned := scanner.Scan()
-		if !scanned {
-			return nil
-		}
-
-		line := scanner.Text()
-		if line != "quit" {
-			ctx, cancel := context.WithTimeout(ctx, time.Second*5)
-			exp, err := math.EvaluateExpression(ctx, line)
-			cancel()
-			if exp == nil {
-				err = math.ErrNilExpression
-			}
-			if err != nil {
-				fmt.Fprintln(os.Stderr, err)
-				continue
-			}
-			out, err := output(c, exp)
-			if err != nil {
-				return err
-			}
-			fmt.Println(out)
-		} else {
-			return nil
-		}
+	if !interactive {
+		return replScanner(c)
 	}
+
+	completer := &replCompleter{}
+	rl, err := readline.NewEx(&readline.Config{
+		Prompt:          replPrompt,
+		AutoComplete:    completer,
+		InterruptPrompt: "^C",
+		EOFPrompt:       "exit",
+	})
+	if err != nil {
+		return err
+	}
+	defer rl.Close()
+
+	for {
+		line, err := rl.Readline()
+		if err == readline.ErrInterrupt {
+			continue // Ctrl-C clears the current line
+		}
+		if err == io.EOF {
+			break // Ctrl-D exits
+		}
+		if err != nil {
+			return err
+		}
+
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		if line == "exit" {
+			break
+		}
+
+		completer.add(line)
+
+		out, err := evalLine(c, line)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			continue
+		}
+		fmt.Println(out)
+	}
+	return nil
+}
+
+// replScanner reads dice expressions line-by-line from a non-interactive
+// stdin, such as piped input.
+func replScanner(c *cli.Context) error {
+	scanner := bufio.NewScanner(os.Stdin)
+	for scanner.Scan() {
+		line := scanner.Text()
+		if line == "exit" {
+			return nil
+		}
+		out, err := evalLine(c, line)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			continue
+		}
+		fmt.Println(out)
+	}
+	return scanner.Err()
+}
+
+// evalLine evaluates one line of input and formats the result.
+func evalLine(c *cli.Context, line string) (string, error) {
+	ctx := dice.NewContextFromContext(context.Background())
+	ctx, cancel := context.WithTimeout(ctx, replTimeout)
+	defer cancel()
+
+	exp, err := math.EvaluateExpression(ctx, line)
+	if err != nil {
+		return "", err
+	}
+	return output(c, exp)
 }
