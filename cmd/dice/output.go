@@ -1,4 +1,4 @@
-package command
+package main
 
 import (
 	"encoding/json"
@@ -7,8 +7,53 @@ import (
 	"strings"
 
 	"github.com/ryanuber/columnize"
+	"github.com/urfave/cli"
 	"gopkg.in/yaml.v2"
 )
+
+// field extracts a field from a given interface.
+func field(i interface{}, field string) interface{} {
+	var val interface{}
+	if data, ok := i.(map[string]interface{}); ok {
+		val = data[field]
+	}
+	return val
+}
+
+// output prints an interface based on the desired format.
+func output(c *cli.Context, i interface{}) (string, error) {
+	// TODO(travis-g): output a specific field only if c.String("field")
+	data, err := toMapStringInterface(i)
+	if err != nil {
+		return "", err
+	}
+	switch format := strings.ToLower(c.String("format")); format {
+	case "":
+		return fmt.Sprintf("%s", i), nil
+	case "table":
+		return toTable(data)
+	case "json":
+		return toJSON(data)
+	case "yaml", "yml":
+		return toYaml(data)
+	case "gostring":
+		return toGoString(i)
+	case "gv", "graphviz", "dot":
+		return toGraphviz(i)
+	default:
+		return "", fmt.Errorf("requested format %v unhandled", format)
+	}
+}
+
+// outputField prints a given field from a provided interface using a provided
+// context's format.
+func outputField(c *cli.Context, i interface{}, field string) (string, error) {
+	data, err := toMapStringInterface(i)
+	if err != nil {
+		return "", err
+	}
+	return output(c, data[field])
+}
 
 const (
 	// thematic separator

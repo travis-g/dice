@@ -9,7 +9,6 @@ import (
 	"sort"
 
 	"github.com/travis-g/dice"
-	"github.com/travis-g/dice/cmd/dice/command"
 	"github.com/urfave/cli"
 )
 
@@ -46,15 +45,6 @@ func main() {
 		// },
 	}
 
-	httpFlags := []cli.Flag{
-		&cli.StringFlag{
-			Name:   "http",
-			Value:  ":6436", // base64("d6")
-			Usage:  "HTTP service address",
-			EnvVar: "HTTP",
-		},
-	}
-
 	cmd.Commands = []cli.Command{
 		{
 			Name:    "eval",
@@ -62,7 +52,7 @@ func main() {
 			Usage:   "evaluate a dice expression",
 			Flags:   globalFlags,
 			Action: func(c *cli.Context) error {
-				return command.EvalCommand(c)
+				return evalCommand(c)
 			},
 		},
 		{
@@ -70,7 +60,7 @@ func main() {
 			Usage: "enter a REPL mode",
 			Flags: globalFlags,
 			Action: func(c *cli.Context) error {
-				return command.REPLCommand(c)
+				return replCommand(c)
 			},
 		},
 		{
@@ -79,16 +69,7 @@ func main() {
 			Usage:   "roll plain dice groups",
 			Flags:   globalFlags,
 			Action: func(c *cli.Context) error {
-				return command.RollCommand(c)
-			},
-		},
-		{
-			Name:    "server",
-			Aliases: []string{"s"},
-			Usage:   "start an HTTP server",
-			Flags:   httpFlags,
-			Action: func(c *cli.Context) error {
-				return command.ServerCommand(c)
+				return rollCommand(c)
 			},
 		},
 	}
