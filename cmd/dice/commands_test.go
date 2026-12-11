@@ -88,7 +88,7 @@ func TestRollCommand(t *testing.T) {
 		want    string
 		wantErr bool
 	}{
-		{"group json", []string{"1d1"}, "group", "json", `[{"rerolls":0,"result":{"crit":true,"fumble":true,"value":1},"size":1}]` + "\n", false},
+		{"group json", []string{"1d1"}, "group", "json", `[{"result":{"crit":true,"fumble":true,"value":1},"size":1}]` + "\n", false},
 		{"count over max rolls", []string{"100000d6"}, "", "", "", true},
 	}
 

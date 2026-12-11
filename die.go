@@ -39,7 +39,7 @@ type Die struct {
 	Type DieType `json:"type,omitempty" mapstructure:"type"`
 	Size int     `json:"size" mapstructure:"size"`
 
-	Rerolls int `json:"rerolls" mapstructure:"rerolls"`
+	Rerolls int `json:"rerolls,omitempty" mapstructure:"rerolls"`
 	*Result `json:"result,omitempty" mapstructure:"result"`
 
 	Modifiers ModifierList `json:"modifiers,omitempty" mapstructure:"modifiers"`
