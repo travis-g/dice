@@ -14,11 +14,22 @@ import (
 	"github.com/travis-g/dice/math"
 )
 
+// context returns a request context derived from ctx, ensuring a maximum roll
+// value and roll counter are present and including any parameters supplied as
+// flags.
+func (o options) context(ctx context.Context) context.Context {
+	ctx = dice.NewContextFromContext(ctx)
+	if len(o.params) > 0 {
+		ctx = context.WithValue(ctx, dice.CtxKeyParameters, map[string]string(o.params))
+	}
+	return ctx
+}
+
 // evalCommand will evaluate the first argument it is provided as a
 // math.DiceExpression and print the result or return any errors during
 // evaluation.
 func evalCommand(o options) error {
-	ctx := dice.NewContextFromContext(context.Background())
+	ctx := o.context(context.Background())
 
 	eval := o.arg(0)
 	exp, err := math.EvaluateExpression(ctx, eval)
@@ -36,7 +47,7 @@ func evalCommand(o options) error {
 // rollCommand is a command that will create a Dice from the first argument
 // passed and roll it, printing the result.
 func rollCommand(o options) error {
-	ctx := dice.NewContextFromContext(context.Background())
+	ctx := o.context(context.Background())
 
 	roll := o.arg(0)
 	props, err := dice.ParseNotation(ctx, roll)
@@ -172,7 +183,7 @@ func replScanner(o options) error {
 
 // evalLine evaluates one line of input and formats the result.
 func evalLine(o options, line string) (string, error) {
-	ctx := dice.NewContextFromContext(context.Background())
+	ctx := o.context(context.Background())
 	ctx, cancel := context.WithTimeout(ctx, replTimeout)
 	defer cancel()
 

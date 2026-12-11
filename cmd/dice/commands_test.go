@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
 	"io"
 	"os"
 	"reflect"
 	"testing"
+
+	"github.com/travis-g/dice"
 )
 
 func TestReplCompleterDo(t *testing.T) {
@@ -51,6 +54,32 @@ func captureStdout(t *testing.T, f func() error) (string, error) {
 	return string(out), runErr
 }
 
+func TestOptionsContext(t *testing.T) {
+	tests := []struct {
+		name    string
+		params  keyValueFlag
+		want    map[string]string
+		wantErr bool
+	}{
+		{"no parameters", nil, map[string]string{}, true},
+		{"parameters", keyValueFlag{"foo": "1", "bar": "2+1"}, map[string]string{"foo": "1", "bar": "2+1"}, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := options{params: tt.params}.context(context.Background())
+
+			got, err := dice.CtxParameters(ctx)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("CtxParameters() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("CtxParameters() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestEvalCommand(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -67,7 +96,7 @@ func TestEvalCommand(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx := options{tt.format, tt.field, tt.args}
+			ctx := options{format: tt.format, field: tt.field, args: tt.args}
 			got, err := captureStdout(t, func() error { return evalCommand(ctx) })
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("evalCommand() error = %v, wantErr %v", err, tt.wantErr)
@@ -94,7 +123,7 @@ func TestRollCommand(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx := options{tt.format, tt.field, tt.args}
+			ctx := options{format: tt.format, field: tt.field, args: tt.args}
 			got, err := captureStdout(t, func() error { return rollCommand(ctx) })
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("rollCommand() error = %v, wantErr %v", err, tt.wantErr)

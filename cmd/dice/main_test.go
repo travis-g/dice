@@ -54,6 +54,31 @@ func TestParseOptions(t *testing.T) {
 			want: options{args: []string{"--format"}},
 		},
 		{
+			name: "parameters",
+			args: []string{"--param", "foo=1", "--param", "bar=2+1", "1d6"},
+			want: options{params: keyValueFlag{"foo": "1", "bar": "2+1"}, args: []string{"1d6"}},
+		},
+		{
+			name: "parameter shorthand",
+			args: []string{"-p", "foo=1", "1d6"},
+			want: options{params: keyValueFlag{"foo": "1"}, args: []string{"1d6"}},
+		},
+		{
+			name: "parameter empty value",
+			args: []string{"--param", "foo="},
+			want: options{params: keyValueFlag{"foo": ""}, args: []string{}},
+		},
+		{
+			name:    "parameter without separator",
+			args:    []string{"--param", "foo"},
+			wantErr: true,
+		},
+		{
+			name:    "parameter empty key",
+			args:    []string{"--param", "=1"},
+			wantErr: true,
+		},
+		{
 			name:    "unknown flag",
 			args:    []string{"--nope"},
 			wantErr: true,

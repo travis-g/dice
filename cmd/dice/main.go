@@ -4,10 +4,12 @@ Package main defines a CLI for the package.
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/travis-g/dice"
 )
@@ -40,7 +42,41 @@ var commands = []command{
 type options struct {
 	format string
 	field  string
+	params keyValueFlag
 	args   []string
+}
+
+// keyValueFlag is a repeatable key=value flag used to supply arbitrary
+// parameters to a request's context ([dice.CtxKeyParameters]).
+type keyValueFlag map[string]string
+
+var _ flag.Value = (*keyValueFlag)(nil)
+
+// String implements flag.Value.
+func (kv *keyValueFlag) String() string {
+	return fmt.Sprintf("%v", map[string]string(*kv))
+}
+
+// Set implements flag.Value, adding a key=value pair to the map.
+func (kv *keyValueFlag) Set(value string) error {
+	parts := strings.SplitN(value, "=", 2)
+	if len(parts) != 2 {
+		return errors.New("expected key=value")
+	}
+
+	key := strings.TrimSpace(parts[0])
+	val := strings.TrimSpace(parts[1])
+
+	if key == "" {
+		return errors.New("empty key")
+	}
+
+	if *kv == nil {
+		*kv = make(keyValueFlag)
+	}
+
+	(*kv)[key] = val
+	return nil
 }
 
 // arg returns the i-th positional argument, or the empty string if it is not
@@ -121,6 +157,8 @@ func parseOptions(cmd command, args []string) (options, error) {
 	}
 	fs.StringVar(&opts.format, "format", "", "output format")
 	fs.StringVar(&opts.field, "field", "", "output specific field")
+	fs.Var(&opts.params, "param", "key=value parameter pair (repeatable)")
+	fs.Var(&opts.params, "p", "shorthand for --param")
 	if err := fs.Parse(args); err != nil {
 		return opts, err
 	}
