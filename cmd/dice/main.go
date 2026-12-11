@@ -34,15 +34,9 @@ func main() {
 		&cli.StringFlag{
 			Name:   "field",
 			Value:  "",
-			Usage:  "output specific field (unimplemented)",
+			Usage:  "output specific field",
 			EnvVar: "FIELD",
 		},
-		// &cli.Uint64Flag{
-		// 	Name:   "max_dice",
-		// 	Value:  10000,
-		// 	Usage:  "maximum dice to roll",
-		// 	EnvVar: "MAX_DICE",
-		// },
 	}
 
 	cmd.Commands = []cli.Command{

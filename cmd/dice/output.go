@@ -11,48 +11,66 @@ import (
 	"gopkg.in/yaml.v2"
 )
 
-// field extracts a field from a given interface.
-func field(i interface{}, field string) interface{} {
-	var val interface{}
-	if data, ok := i.(map[string]interface{}); ok {
-		val = data[field]
+// field extracts a top-level field from a given interface.
+func field(i interface{}, name string) (interface{}, error) {
+	data, err := toMapStringInterface(i)
+	if err != nil {
+		return nil, err
 	}
-	return val
+	val, ok := data[name]
+	if !ok {
+		return nil, fmt.Errorf("field %q not found", name)
+	}
+	return val, nil
 }
 
-// output prints an interface based on the desired format.
+// output prints an interface based on the desired format, optionally narrowed
+// to the field named by the field flag. An empty field flag prints the whole
+// value.
 func output(c *cli.Context, i interface{}) (string, error) {
-	// TODO(travis-g): output a specific field only if c.String("field")
-	data, err := toMapStringInterface(i)
+	if name := c.String("field"); name != "" {
+		return outputField(c, i, name)
+	}
+	return format(c, i)
+}
+
+// outputField prints a given field from a provided interface using a provided
+// context's format.
+func outputField(c *cli.Context, i interface{}, name string) (string, error) {
+	val, err := field(i, name)
 	if err != nil {
 		return "", err
 	}
-	switch format := strings.ToLower(c.String("format")); format {
+	return format(c, val)
+}
+
+// format prints an interface based on the desired output format.
+func format(c *cli.Context, i interface{}) (string, error) {
+	switch f := strings.ToLower(c.String("format")); f {
 	case "":
-		return fmt.Sprintf("%s", i), nil
+		return fmt.Sprintf("%v", i), nil
 	case "table":
-		return toTable(data)
+		if data, err := toMapStringInterface(i); err == nil {
+			return toTable(data)
+		}
+		return fmt.Sprintf("%v", i), nil
 	case "json":
-		return toJSON(data)
+		if data, err := toMapStringInterface(i); err == nil {
+			return toJSON(data)
+		}
+		return toJSON(i)
 	case "yaml", "yml":
-		return toYaml(data)
+		if data, err := toMapStringInterface(i); err == nil {
+			return toYaml(data)
+		}
+		return toYaml(i)
 	case "gostring":
 		return toGoString(i)
 	case "gv", "graphviz", "dot":
 		return toGraphviz(i)
 	default:
-		return "", fmt.Errorf("requested format %v unhandled", format)
+		return "", fmt.Errorf("requested format %v unhandled", f)
 	}
-}
-
-// outputField prints a given field from a provided interface using a provided
-// context's format.
-func outputField(c *cli.Context, i interface{}, field string) (string, error) {
-	data, err := toMapStringInterface(i)
-	if err != nil {
-		return "", err
-	}
-	return output(c, data[field])
 }
 
 const (
@@ -70,7 +88,9 @@ func toMapStringInterface(i interface{}) (map[string]interface{}, error) {
 	if err != nil {
 		return nil, err
 	}
-	json.Unmarshal(tmp, &out)
+	if err := json.Unmarshal(tmp, &out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -122,8 +142,8 @@ func columnOutput(list []string, c *columnize.Config) string {
 	return columnize.Format(list, c)
 }
 
-func toYaml(data map[string]interface{}) (string, error) {
-	tmp, err := yaml.Marshal(data)
+func toYaml(i interface{}) (string, error) {
+	tmp, err := yaml.Marshal(i)
 	if err != nil {
 		return "", err
 	}
@@ -132,7 +152,11 @@ func toYaml(data map[string]interface{}) (string, error) {
 }
 
 func toGoString(i interface{}) (string, error) {
-	return i.(fmt.GoStringer).GoString(), nil
+	g, ok := i.(fmt.GoStringer)
+	if !ok {
+		return "", fmt.Errorf("%T does not implement fmt.GoStringer", i)
+	}
+	return g.GoString(), nil
 }
 
 type graphvizer interface {
@@ -140,9 +164,13 @@ type graphvizer interface {
 }
 
 func toGraphviz(i interface{}) (string, error) {
+	g, ok := i.(graphvizer)
+	if !ok {
+		return "", fmt.Errorf("%T does not implement ToGraphviz", i)
+	}
 	var b strings.Builder
 	b.WriteString("digraph structs {\nnode [shape=Mrecord];\n")
-	b.WriteString(i.(graphvizer).ToGraphviz())
+	b.WriteString(g.ToGraphviz())
 	b.WriteString("\n}")
 	return b.String(), nil
 }
