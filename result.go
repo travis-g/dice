@@ -1,10 +1,6 @@
 package dice
 
-import (
-	"context"
-
-	"github.com/pkg/errors"
-)
+import "context"
 
 // A Result is a value a die has rolled. By default, CritSuccess and CritFailure
 // should be set to true if the maximum or minimum value of a die is rolled
@@ -41,7 +37,7 @@ func (r *Result) IsDropped(_ context.Context) bool {
 // Total returns the Result's value or 0 if the result was dropped.
 func (r *Result) Total(_ context.Context) (float64, error) {
 	if r == nil {
-		return 0.0, errors.New("nil result")
+		return 0.0, ErrNilResult
 	}
 	if r.Dropped {
 		return 0.0, nil

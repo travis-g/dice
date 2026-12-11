@@ -13,6 +13,17 @@ var (
 	// ErrNilRoller is returned when a Roller's passed reference is nil.
 	ErrNilRoller = errors.New("nil Roller passed")
 
+	// ErrNilModifier is returned when a Modifier's passed reference is nil.
+	ErrNilModifier = errors.New("nil modifier")
+
+	// ErrNotDiceGroup is returned when a Modifier that only applies to a group,
+	// such as a drop/keep or sort modifier, is applied to any other Roller.
+	ErrNotDiceGroup = errors.New("target for modifier not a dice group")
+
+	// ErrNilResult is returned when an operation that requires a rolled Result
+	// is performed on a nil Result.
+	ErrNilResult = errors.New("nil result")
+
 	// ErrMaxRolls is returned when a maximum number of rolls/rerolls has been
 	// met or surpassed.
 	ErrMaxRolls = errors.New("max rolls reached")

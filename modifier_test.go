@@ -3,6 +3,7 @@ package dice
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"testing"
 )
@@ -156,6 +157,29 @@ func TestCompareOp_UnmarshalJSON(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if err := tt.c.UnmarshalJSON(tt.args.data); (err != nil) != tt.wantErr {
 				t.Errorf("CompareOp.UnmarshalJSON() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestModifierErrors(t *testing.T) {
+	ctx := context.Background()
+	nonGroup := &Die{Size: 6}
+	tests := []struct {
+		name string
+		got  error
+		want error
+	}{
+		{"reroll apply nil", (*RerollModifier)(nil).Apply(ctx, nonGroup), ErrNilModifier},
+		{"critical success apply nil", (*CriticalSuccessModifier)(nil).Apply(ctx, nonGroup), ErrNilModifier},
+		{"critical failure apply nil", (*CriticalFailureModifier)(nil).Apply(ctx, nonGroup), ErrNilModifier},
+		{"dropkeep wrong target", (&DropKeepModifier{}).Apply(ctx, nonGroup), ErrNotDiceGroup},
+		{"sort wrong target", (&SortModifier{}).Apply(ctx, nonGroup), ErrNotDiceGroup},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if !errors.Is(tt.got, tt.want) {
+				t.Errorf("error = %v, want %v", tt.got, tt.want)
 			}
 		})
 	}

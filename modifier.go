@@ -197,7 +197,7 @@ func (m *RerollModifier) String() string {
 // return [ErrMaxRolls] when the budget is exhausted.
 func (m *RerollModifier) Apply(ctx context.Context, r Roller) error {
 	if m == nil {
-		return errors.New("nil modifier")
+		return ErrNilModifier
 	}
 	if m.Compare == EMPTY {
 		m.Compare = EQL
@@ -228,7 +228,7 @@ func (m *RerollModifier) Apply(ctx context.Context, r Roller) error {
 // with ErrMaxRolls when the roll budget is exhausted.
 func rerollApply(ctx context.Context, m *RerollModifier, r Roller) error {
 	if m == nil {
-		return errors.New("nil modifier")
+		return ErrNilModifier
 	}
 	for {
 		if err := r.Reroll(ctx); err != nil {
@@ -249,7 +249,7 @@ func rerollApply(ctx context.Context, m *RerollModifier, r Roller) error {
 // the reroll modifier should be applied, unless there is an error.
 func (m *RerollModifier) Valid(ctx context.Context, r Roller) (bool, error) {
 	if m == nil {
-		return false, errors.New("nil modifier")
+		return false, ErrNilModifier
 	}
 	var (
 		result float64
@@ -325,7 +325,7 @@ func (d *DropKeepModifier) String() string {
 func (d *DropKeepModifier) Apply(ctx context.Context, r Roller) error {
 	group, ok := r.(*RollerGroup)
 	if !ok {
-		return errors.New("target for modifier not a dice group")
+		return ErrNotDiceGroup
 	}
 
 	// create a duplicate of the slice to sort
@@ -398,7 +398,7 @@ func (m *CriticalSuccessModifier) String() string {
 // Apply applies a critical success modifier to a Roller. Currently a no-op.
 func (m *CriticalSuccessModifier) Apply(ctx context.Context, r Roller) error {
 	if m == nil {
-		return errors.New("nil modifier")
+		return ErrNilModifier
 	}
 	return nil
 }
@@ -437,7 +437,7 @@ func (m *CriticalFailureModifier) String() string {
 // Apply applies a critical failure modifier to a Roller. Currently a no-op.
 func (m *CriticalFailureModifier) Apply(ctx context.Context, r Roller) error {
 	if m == nil {
-		return errors.New("nil modifier")
+		return ErrNilModifier
 	}
 	return nil
 }
@@ -480,7 +480,7 @@ func (s *SortModifier) String() string {
 func (s *SortModifier) Apply(ctx context.Context, r Roller) error {
 	group, ok := r.(*RollerGroup)
 	if !ok {
-		return errors.New("target for modifier not a dice group")
+		return ErrNotDiceGroup
 	}
 
 	switch s.Direction {
@@ -563,7 +563,7 @@ func (m *ExplodeModifier) Apply(ctx context.Context, r Roller) error {
 // rolled value satisfies the modifier's comparison.
 func (m *ExplodeModifier) Valid(ctx context.Context, r Roller) (bool, error) {
 	if m == nil {
-		return false, errors.New("nil modifier")
+		return false, ErrNilModifier
 	}
 	var (
 		result float64
