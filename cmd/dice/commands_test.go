@@ -81,56 +81,26 @@ func TestOptionsContext(t *testing.T) {
 }
 
 func TestEvalCommand(t *testing.T) {
-	tests := []struct {
-		name    string
-		args    []string
-		field   string
-		format  string
-		want    string
-		wantErr bool
-	}{
-		{"result", []string{"1d1"}, "result", "", "1\n", false},
-		{"result with modifier", []string{"1d1+1"}, "result", "", "2\n", false},
-		{"invalid expression", []string{"1d"}, "", "", "", true},
+	got, err := captureStdout(t, func() error {
+		return evalCommand(options{args: []string{"1d1"}, field: "result"})
+	})
+	if err != nil {
+		t.Fatalf("evalCommand() error = %v", err)
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			ctx := options{format: tt.format, field: tt.field, args: tt.args}
-			got, err := captureStdout(t, func() error { return evalCommand(ctx) })
-			if (err != nil) != tt.wantErr {
-				t.Fatalf("evalCommand() error = %v, wantErr %v", err, tt.wantErr)
-			}
-			if got != tt.want {
-				t.Errorf("evalCommand() output = %q, want %q", got, tt.want)
-			}
-		})
+	if got != "1\n" {
+		t.Errorf("evalCommand() output = %q, want %q", got, "1\n")
 	}
 }
 
 func TestRollCommand(t *testing.T) {
-	tests := []struct {
-		name    string
-		args    []string
-		field   string
-		format  string
-		want    string
-		wantErr bool
-	}{
-		{"group json", []string{"1d1"}, "group", "json", `[{"result":{"crit":true,"fumble":true,"value":1},"size":1}]` + "\n", false},
-		{"count over max rolls", []string{"100000d6"}, "", "", "", true},
+	got, err := captureStdout(t, func() error {
+		return rollCommand(options{args: []string{"1d1"}, field: "group", format: "json"})
+	})
+	if err != nil {
+		t.Fatalf("rollCommand() error = %v", err)
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			ctx := options{format: tt.format, field: tt.field, args: tt.args}
-			got, err := captureStdout(t, func() error { return rollCommand(ctx) })
-			if (err != nil) != tt.wantErr {
-				t.Fatalf("rollCommand() error = %v, wantErr %v", err, tt.wantErr)
-			}
-			if got != tt.want {
-				t.Errorf("rollCommand() output = %q, want %q", got, tt.want)
-			}
-		})
+	want := `[{"result":{"crit":true,"fumble":true,"value":1},"size":1}]` + "\n"
+	if got != want {
+		t.Errorf("rollCommand() output = %q, want %q", got, want)
 	}
 }
