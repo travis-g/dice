@@ -29,12 +29,17 @@ cover:
 clean:
 	@rm -f dice dice.exe parser parser.exe coverage.out
 
-godoc:
-	@echo "==> View godoc at http://localhost:8080/pkg/github.com/travis-g/dice/"
-	@godoc -http ":8080"
+pkgsite:
+	@echo "==> View pkgsite at http://localhost:8080/github.com/travis-g/dice"
+	@pkgsite -http=:8080
 
 ast: fmt test
 	@echo "==> Building AST package"
-	@go run ./cmd/dice ast --diagram | railroad -o index.html -w && python -m http.server 8000
+	@tmpdir=$$(mktemp -d "$${TMPDIR:-/tmp}/dice-ast.XXXXXX"); \
+	trap 'rm -rf "$$tmpdir"' EXIT INT TERM; \
+	go run ./cmd/dice ast --diagram > "$$tmpdir/grammar.ebnf" && \
+	(cd "$$tmpdir" && railroad -o index.html -w < grammar.ebnf) && \
+	echo "==> Serving diagram at http://localhost:8000 (Ctrl-C to quit)" && \
+	python3 -m http.server 8000 --directory "$$tmpdir"
 
-.PHONY: clean build godoc
+.PHONY: clean build pkgsite

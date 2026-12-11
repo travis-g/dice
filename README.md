@@ -1,6 +1,6 @@
 # Dice
 
-[![GoDoc](https://godoc.org/github.com/travis-g/dice?status.svg)][godoc]
+[![Go Reference](https://pkg.go.dev/badge/github.com/travis-g/dice.svg)][pkg.go.dev]
 
 Dice is a Golang library and CLI solution for your dice-rolling needs. The Go source is split into two main parts:
 
@@ -45,6 +45,6 @@ See the `Makefile` for more.
 
 [dice-notation]: https://en.wikipedia.org/wiki/Dice_notation
 [dice-reference]: https://wiki.roll20.net/Dice_Reference
-[godoc]: https://godoc.org/github.com/travis-g/dice
+[pkg.go.dev]: https://pkg.go.dev/github.com/travis-g/dice
 [golang]: https://golang.org/
 [gopath]: https://golang.org/doc/code.html#GOPATH
