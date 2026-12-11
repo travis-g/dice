@@ -312,7 +312,7 @@ func (q *Quantity) String() string {
 type Modifier struct {
 	Type      string  `parser:"@(Drop | Keep | Reroll | CriticalSuccess | CriticalFailure | Sort | Explode)"`
 	CompareOp *string `parser:"@ComparisonOp?"`
-	Value     *int    `parser:"@ComparisonValue?"`
+	Value     *int    `parser:"@(ComparisonValue | ModifierCountValue)?"`
 }
 
 // String returns the string representation of the Modifier.
@@ -366,8 +366,8 @@ var rules = lexer.Rules{
 		{Name: "End", Pattern: `$`}, // end of input
 	},
 	"Numbers": {
-		{Name: "Float", Pattern: `[-+]?\d*\.\d+`},
-		{Name: "Int", Pattern: `[-+]?\d+`},
+		{Name: "Float", Pattern: `\d*\.\d+`},
+		{Name: "Int", Pattern: `\d+`},
 		{Name: "Uint", Pattern: `\d+`},
 	},
 	"Root": {
@@ -394,8 +394,8 @@ var rules = lexer.Rules{
 		lexer.Include("Root"),
 	},
 	"Modifiers": {
-		{Name: "Drop", Pattern: `(?i)d[lh]?`, Action: lexer.Push("ModifierValue")},
-		{Name: "Keep", Pattern: `(?i)k[lh]?`, Action: lexer.Push("ModifierValue")},
+		{Name: "Drop", Pattern: `(?i)d[lh]?`, Action: lexer.Push("ModifierCount")},
+		{Name: "Keep", Pattern: `(?i)k[lh]?`, Action: lexer.Push("ModifierCount")},
 		{Name: "Reroll", Pattern: `(?i)ro?`, Action: lexer.Push("Comparison")},
 		{Name: "Sort", Pattern: `(?i)s[ad]?`},
 		{Name: "CriticalSuccess", Pattern: `(?i)cs`, Action: lexer.Push("Comparison")},
@@ -414,6 +414,10 @@ var rules = lexer.Rules{
 	},
 	"ModifierValue": {
 		{Name: "ComparisonValue", Pattern: `-?\d+`, Action: lexer.Pop()},
+		lexer.Return(),
+	},
+	"ModifierCount": {
+		{Name: "ModifierCountValue", Pattern: `\d+`, Action: lexer.Pop()},
 		lexer.Return(),
 	},
 	"GroupComparison": {

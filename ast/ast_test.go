@@ -269,14 +269,15 @@ var moreCases = []expressionTestCase{
 	{"1+(1", nil, true},
 	{"1+)1", nil, true},
 	{"1(2)", nil, true},
-	{"\nd20", nil, true}, // unsanitized roll strings
+	{"1d20s9", nil, true}, // sort takes no value
+	{"\nd20", nil, true},  // unsanitized roll strings
 	{"\n", nil, true},
 	{"d20\n", nil, true},
 	{"1[]", ptr(1.0), true}, // empty label
 
 	// TODO: fix the below test cases
 	{"3d6d>2", nil, false},            // no comparisons on drop/keep modifiers
-	{"5d10s9#2s7f2#2f", nil, false},   // Fantasy Grounds
+	{"5d10s9#2s7f2#2f", nil, true},    // Fantasy Grounds
 	{"// comment\n1", ptr(1.0), true}, // support single multiline roll
 	{"1[foo]", ptr(1.0), true},        // allow labels on Numbers/Factors
 	{"1 [foo]", ptr(1.0), true},       // allow spaces before labels
