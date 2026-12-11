@@ -27,11 +27,7 @@ func setSourceMathRand() {
 }
 
 func makeTestContext() (ctx context.Context) {
-	ctx = context.WithValue(dice.NewContextFromContext(context.Background()), dice.CtxKeyParameters, map[string]string{
-		"foo": "1",
-		"BaR": "dFOO",
-		"baZ": "0",
-	})
+	ctx = dice.NewContextFromContext(context.Background())
 	return
 }
 
@@ -53,9 +49,6 @@ func BenchmarkEvaluate(b *testing.B) {
 		{"3d20+1"},
 		{"3d20+2d4"},
 		{"100d6"},
-		{"foo"},
-		{"foo+1"},
-		{"bar"},
 	}
 	var de *ExpressionResult
 	for _, bmark := range benchmarks {
@@ -86,10 +79,6 @@ func BenchmarkEvaluateCount(b *testing.B) {
 		{"25d20"},
 		{"50d20"},
 		{"100d20"},
-		{"foo"},
-		{"3foo"},
-		{"3barBAr"},
-		{"3bar"},
 	}
 	var de *ExpressionResult
 	for _, bmark := range benchmarks {
@@ -164,20 +153,15 @@ func TestEvaluateDiceFunctions(t *testing.T) {
 	}{
 		{"min(0, 1)", 0},
 		{"min(1, 0)", 0},
-		{"min(foo, baz)", 0},
 		{"max(0, 1)", 1},
 		{"max(1, 0)", 1},
-		{"max(foo, 0)", 1},
 		{"floor(0.5)", 0},
 		{"floor(0.6)", 0},
-		{"floor(foo)", 1},
 		{"ceil(0.5)", 1},
 		{"ceil(0.4)", 1},
-		{"ceil(foo)", 1},
 		{"round(0.5)", 1},
 		{"round(0.6)", 1},
 		{"round(0.4)", 0},
-		{"round(foo)", 1},
 	}
 	var de *ExpressionResult
 	for _, tc := range testCases {
@@ -203,14 +187,6 @@ func TestEvaluate(t *testing.T) {
 		{"1", 1},
 		{"d1", 1},
 		{"d0", 0},
-		{"foo", 1},
-		{"foo+1", 2},
-		{"bar", 1},
-		{"dfoo", 1},
-		{"3bar", 3},
-		{"3barBAr", 2},
-		{"3bar+dfoo", 4},
-		{"bazbar", 0},
 		{"4d0-3d0+30", 30},
 		{"2d0-1", -1},
 		{"abs(0-3)", 3},
@@ -229,6 +205,41 @@ func TestEvaluate(t *testing.T) {
 		}
 	}
 	i = de
+}
+
+func TestEvaluateExpressionQueryParameters(t *testing.T) {
+	ctx := context.WithValue(dice.NewContextFromContext(context.Background()), dice.CtxKeyParameters, map[string]string{
+		"foo":  "1d1",
+		"qux":  "2+3",
+		"2d20": "1",
+	})
+
+	tests := []struct {
+		name       string
+		expression string
+		want       float64
+		wantErr    bool
+	}{
+		{"query", "?{foo}", 1, false},
+		{"query case insensitive", "?{FOO}", 1, false},
+		{"query default option", "?{unset|5}", 5, false},
+		{"query and query", "?{foo} + ?{qux}", 6, false},
+		{"two queries", "?{foo} + ?{2d20}", 2, false},
+		{"ambiguous query name", "?{2d20}", 1, false},
+		{"unresolved query", "?{missing}", 0, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			de, err := EvaluateExpression(ctx, tt.expression)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("EvaluateExpression(%q) error = %v, wantErr %v", tt.expression, err, tt.wantErr)
+			}
+			if !tt.wantErr && de.Result != tt.want {
+				t.Errorf("EvaluateExpression(%q) = %v, want %v", tt.expression, de.Result, tt.want)
+			}
+		})
+	}
 }
 
 func TestEvaluateExpressionRollCount(t *testing.T) {

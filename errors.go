@@ -54,10 +54,6 @@ var (
 	// ErrContextKeyMissing is returned if a context key is not found in a
 	// request context.
 	ErrContextKeyMissing = errors.New("context key missing")
-
-	// ErrMaxDepth is returned if a replacement operation recurses beyond
-	// MaxDepth.
-	ErrMaxDepth = errors.New("max replacement depth")
 )
 
 // ErrNotImplemented is an error returned when a feature is not yet implemented.

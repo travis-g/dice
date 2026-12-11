@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
-	"strings"
 
 	"github.com/travis-g/dice"
 	"github.com/travis-g/dice/ast"
@@ -63,7 +62,8 @@ could be a simple expression or more complex.
 	floor(max(d20,2d12k1)/2+3)
 
 Expressions are parsed and evaluated through the ast package using direct AST
-traversal.
+traversal. Context parameters are resolved from query expressions such as
+?{name} during evaluation.
 */
 func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResult, error) {
 	// ensure the context has a roll counter and maximum rolls, if not present
@@ -72,25 +72,6 @@ func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResu
 	de := &ExpressionResult{
 		Original: expression,
 		Dice:     make([]*dice.RollerGroup, 0),
-	}
-
-	expression = strings.ToLower(expression)
-
-	params, _ := dice.CtxParameters(ctx)
-	if len(params) > 0 {
-		// TODO: better nesting failout is necessary
-		for i := 0; i < dice.MaxDepth; i++ {
-			replaced := expression
-			for old, new := range params {
-				// HACK: lowercase these strings beforehand
-				replaced = strings.ReplaceAll(replaced, strings.ToLower(old), strings.ToLower(new))
-			}
-
-			if replaced == expression {
-				break
-			}
-			expression = replaced
-		}
 	}
 
 	// check for context expiry before evaluating

@@ -15,11 +15,6 @@ import (
 // significantly lower value at runtime to prevent an overflow.
 var MaxRolls uint64 = math.MaxUint64
 
-// MaxDepth is the maximum number of depth-based replacement iterations allowed
-// for a parse. It is used to prevent infinite loops in replacement operations,
-// such as when [CtxParameters] of a request includes nested parameters.
-var MaxDepth int = 3
-
 // Source is the dice package's global RNG source. Source initializes to the
 // system's native cryptographically secure pseudorandom number generator by
 // default. It can be overridden if desired.
