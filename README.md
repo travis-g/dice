@@ -43,7 +43,9 @@ The dice values in these examples vary between runs. Flags must come before the 
 
 ## Build
 
-`make build` formats, tests, and builds the library and CLI. `make test` runs the test suite. See the `Makefile` for the other targets: `fmt`, `lint`, `bench`, `bench-compare`, `cover`, `clean`, `pkgsite`, and `ast`.
+`make build` formats, tests, and builds the library and CLI. `make test` runs the test suite. See the `Makefile` for the other targets: `fmt`, `fmt-check`, `lint`, `bench`, `bench-compare`, `cover`, `clean`, `tidy`, `pkgsite`, and `ast`.
+
+`pre-commit install` and `pre-commit install --hook-type pre-push` enable the hooks in `.pre-commit-config.yaml`. Commits run gofmt, `go vet`, `go test`, `go mod tidy`, and file hygiene checks; pushes run the benchmark comparison. Bypass with `SKIP=<hook-id>` or `git commit --no-verify`.
 
 ## Library
 

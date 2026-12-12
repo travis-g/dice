@@ -10,11 +10,20 @@ BENCHCOUNT ?= 5
 BENCHMAX ?= 10
 
 help:
-	@echo "Targets: fmt vet test check build all lint bench bench-compare cover cover-html clean tidy pkgsite ast"
+	@echo "Targets: fmt fmt-check vet test check build all lint bench bench-compare cover cover-html clean tidy pkgsite ast"
 
 fmt:
 	@echo "==> Running gofmt..."
 	go fmt ./...
+
+fmt-check:
+	@echo "==> Checking gofmt..."
+	@out=$$(gofmt -l .); \
+	if [ -n "$$out" ]; then \
+		echo "gofmt required for:"; echo "$$out"; \
+		echo "Run make fmt to fix."; \
+		exit 1; \
+	fi
 
 vet:
 	@echo "==> Running go vet..."
@@ -43,7 +52,8 @@ bench:
 
 bench-compare:
 	@command -v benchstat >/dev/null || { echo "benchstat not found; install with: go install golang.org/x/perf/cmd/benchstat@latest"; exit 1; }
-	@tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/dice-bench.XXXXXX"); \
+	@unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_COMMON_DIR; \
+	tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/dice-bench.XXXXXX"); \
 	trap 'git worktree remove --force "$$tmp/base" >/dev/null 2>&1; rm -rf "$$tmp"' EXIT INT TERM; \
 	echo "==> Benchmarking $(BASEREF) ($$(git rev-parse --short $(BASEREF)))..."; \
 	git worktree add --detach "$$tmp/base" $(BASEREF) >/dev/null && \
@@ -85,4 +95,4 @@ ast:
 	echo "==> Serving diagram at http://localhost:$(PORT) (Ctrl-C to quit)" && \
 	python3 -m http.server $(PORT) --directory "$$tmpdir"
 
-.PHONY: help fmt vet test check build all lint bench bench-compare cover cover-html clean tidy pkgsite ast
+.PHONY: help fmt fmt-check vet test check build all lint bench bench-compare cover cover-html clean tidy pkgsite ast

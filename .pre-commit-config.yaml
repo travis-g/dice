@@ -1,0 +1,48 @@
+# Install once:
+#   pre-commit install
+#   pre-commit install --hook-type pre-push
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: mixed-line-ending
+
+  - repo: local
+    hooks:
+      - id: gofmt-check
+        name: gofmt
+        entry: make fmt-check
+        language: system
+        files: '\.go$'
+        pass_filenames: false
+      - id: go-vet
+        name: go vet
+        entry: make vet
+        language: system
+        files: '\.go$'
+        pass_filenames: false
+      - id: go-test
+        name: go test
+        entry: make test
+        language: system
+        files: '(\.go$|^go\.(mod|sum)$)'
+        pass_filenames: false
+      - id: go-mod-tidy
+        name: go mod tidy
+        entry: go mod tidy -diff
+        language: system
+        files: '(\.go$|^go\.(mod|sum)$)'
+        pass_filenames: false
+      - id: bench-compare
+        name: benchmark comparison
+        entry: make bench-compare
+        language: system
+        files: '(\.go$|^go\.(mod|sum)$)'
+        pass_filenames: false
+        verbose: true
+        stages: [pre-push]
