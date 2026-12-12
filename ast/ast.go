@@ -10,7 +10,6 @@ import (
 
 	"github.com/alecthomas/participle/v2"
 	"github.com/alecthomas/participle/v2/lexer"
-	"github.com/travis-g/dice"
 )
 
 // Errors that may be returned during parsing or evaluation of expressions.
@@ -242,22 +241,28 @@ func (d *Dice) Capture(values []string) error {
 	if len(values) != 1 {
 		panic(fmt.Sprintf("invalid number of captured values: %v", values))
 	}
-	// HACK: regex is slow, and should be replaced with a byte-based parser.
-	components := dice.FindNamedCaptureGroups(dice.DiceWithModifiersExpressionRegex, values[0])
+	// values[0] is a SimpleNotation lexeme, such as "2d6", "d20", or "3dF".
+	// Split the count and size around the 'd' separator.
+	index := strings.IndexFunc(values[0], func(r rune) bool {
+		return r == 'd' || r == 'D'
+	})
 
-	if components["count"] != "" {
-		c, err := strconv.Atoi(components["count"])
+	countStr := strings.TrimSpace(values[0][:index])
+	if countStr == "" {
+		// implied count of 1
+		d.Count = ptr(1)
+	} else {
+		count, err := strconv.Atoi(countStr)
 		if err != nil {
 			return err
 		}
-		d.Count = ptr(c)
-	} else {
-		// implied count of 1
-		d.Count = ptr(1)
+		d.Count = ptr(count)
 	}
-	if s, err := strconv.Atoi(components["size"]); err == nil {
+
+	size := strings.TrimSpace(values[0][index+1:])
+	if s, err := strconv.Atoi(size); err == nil {
 		d.Size = ptr(s)
-	} else if components["size"] == "F" || components["size"] == "f" {
+	} else if strings.EqualFold(size, "F") {
 		d.Fudge = true
 		d.Size = ptr(1)
 	}
