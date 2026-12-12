@@ -39,6 +39,19 @@ func (r *Root) TraceWith(ctx context.Context, roller Roller) (*EvaluationTrace, 
 	return r.trace(ctx, &evaluator{roller: roller})
 }
 
+// EvaluateWith computes the numeric result of the AST rooted at a Root node
+// like [Root.TraceWith], but returns only the value and discards the trace.
+func (r *Root) EvaluateWith(ctx context.Context, roller Roller) (float64, error) {
+	trace, err := r.TraceWith(ctx, roller)
+	if err != nil {
+		return 0, err
+	}
+	if trace == nil {
+		return 0, nil
+	}
+	return trace.Value, nil
+}
+
 func (r *Root) trace(ctx context.Context, ev *evaluator) (*EvaluationTrace, error) {
 	if r == nil {
 		return nil, ErrInvalidStructField

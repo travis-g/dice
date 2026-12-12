@@ -6,7 +6,7 @@ Package `ast` parses dice roll expressions into an abstract syntax tree (AST), t
 
 Parse an expression with `ast.ParseString(expression, false)`, then call `Root.Evaluate(ctx)` for a value or `Root.Trace(ctx)` for an `ast.EvaluationTrace` that records each evaluation step. An expression that contains a dice term returns `ast.ErrContainsDice` after evaluating every pure subexpression.
 
-To roll dice during evaluation, pass an `ast.Roller` to `Root.TraceWith(ctx, roller)`. The `ast` package keeps traversal, precedence, queries, and traces; the roller supplies only each dice term's total. Package `dice` implements `ast.Roller` and provides `dice.EvaluateExpression` as a one-call entry point. See [example_test.go](./example_test.go) for a complete, runnable example.
+To roll dice during evaluation, pass an `ast.Roller` to `Root.TraceWith(ctx, roller)`. The `ast` package keeps traversal, precedence, queries, and traces; the roller supplies only each dice term's total. Use `Root.EvaluateWith(ctx, roller)` when you need only the numeric value. Package `dice` implements `ast.Roller` and provides `dice.EvaluateExpression` as a one-call entry point. See [example_test.go](./example_test.go) for a complete, runnable example.
 
 See [doc.go](./doc.go) for the full package documentation: expression syntax, modifiers, functions, query parameters, and errors.
 

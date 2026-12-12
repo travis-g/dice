@@ -65,7 +65,7 @@ func TestEvaluateRoot(t *testing.T) {
 	}
 }
 
-func TestEvaluateRootTraceWithDice(t *testing.T) {
+func TestEvaluateRootWithDice(t *testing.T) {
 	ctx := newContextWithParams(testParams)
 	tests := []struct {
 		name       string
@@ -97,6 +97,16 @@ func TestEvaluateRootTraceWithDice(t *testing.T) {
 			}
 			if !reflect.DeepEqual(roller.terms, tt.wantTerms) {
 				t.Errorf("Roll() terms = %v, want %v", roller.terms, tt.wantTerms)
+			}
+			got, err := root.EvaluateWith(ctx, &stubRoller{})
+			if err != nil {
+				t.Fatalf("EvaluateWith() error = %v", err)
+			}
+			if got != tt.wantValue {
+				t.Errorf("EvaluateWith() = %v, want %v", got, tt.wantValue)
+			}
+			if got != trace.Value {
+				t.Errorf("EvaluateWith() = %v, want trace.Value %v", got, trace.Value)
 			}
 		})
 	}
