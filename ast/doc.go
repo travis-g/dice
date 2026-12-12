@@ -1,9 +1,10 @@
-// Package ast parses and evaluates dice roll expressions.
+// Package ast parses dice roll expressions and evaluates pure math.
 //
 // The package uses the participle library to build an abstract syntax tree
 // (AST). The parser reads one expression string and returns a [Root] node.
 // The evaluator walks the tree and returns a numeric result, or a full
-// evaluation trace.
+// evaluation trace. Dice notation is parsed but never rolled; use package
+// github.com/travis-g/dice to evaluate dice expressions.
 //
 // See https://github.com/alecthomas/participle for the parser library.
 //
@@ -68,28 +69,25 @@
 //
 // Call [Root.Evaluate] to get a result as a float64:
 //
-//	ctx := context.WithValue(context.Background(), CtxKeyDiceRoller, roller)
-//	value, err := root.Evaluate(ctx)
+//	value, err := root.Evaluate(context.Background())
 //
-// The evaluator rolls dice with the [DiceRoller] set in the context; see the
-// github.com/travis-g/dice package for a roller. It resolves each query from
-// the context, then from the query options.
-//
-// To supply query values, set a map[string]string under
-// [CtxKeyParameters]. The evaluator compares query names without case
+// The evaluator does not roll dice. It resolves each query from the context,
+// then from the query options. To supply query values, set a map[string]string
+// under [CtxKeyParameters]. The evaluator compares query names without case
 // sensitivity. A query with no parameter and no options returns an error. A
 // query with options uses the value of the first option.
+//
+// An expression that contains a dice term returns [ErrContainsDice] after
+// evaluating every pure subexpression. Use the github.com/travis-g/dice
+// package to roll dice.
 //
 // # Traces
 //
 // Call [Root.Trace] to get an [EvaluationTrace]. A trace is a tree that
 // mirrors the order of operations. Each node records the source expression,
-// the result, the operation, and the child nodes. A dice leaf holds the
-// rolled [RolledDice].
+// the result, the operation, and the child nodes.
 //
-// [EvaluationTrace.String] renders the trace as an expression. Dice leaves
-// are replaced by their rolled results. [EvaluationTrace.DiceGroups] returns
-// all rolled groups in evaluation order.
+// [EvaluationTrace.String] renders the trace as an expression.
 //
 // # Walking
 //
@@ -109,8 +107,7 @@
 //   - [ErrInvalidArgCount] and [ErrNotEnoughArgs] for a function call with
 //     the wrong number of arguments.
 //   - [ErrInvalidStructField] for a malformed AST.
-//   - [ErrNoDiceRoller] for evaluating a dice term without a [DiceRoller] in
-//     the context.
+//   - [ErrContainsDice] for an expression that contains a dice term.
 //
 // # Linting
 //
