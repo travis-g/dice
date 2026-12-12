@@ -68,14 +68,15 @@
 //
 // Call [Root.Evaluate] to get a result as a float64:
 //
-//	ctx := dice.NewContextFromContext(context.Background())
+//	ctx := context.WithValue(context.Background(), CtxKeyDiceRoller, roller)
 //	value, err := root.Evaluate(ctx)
 //
-// The evaluator rolls dice with the [dice] package. It resolves each query
-// from the context, then from the query options.
+// The evaluator rolls dice with the [DiceRoller] set in the context; see the
+// github.com/travis-g/dice package for a roller. It resolves each query from
+// the context, then from the query options.
 //
 // To supply query values, set a map[string]string under
-// [dice.CtxKeyParameters]. The evaluator compares query names without case
+// [CtxKeyParameters]. The evaluator compares query names without case
 // sensitivity. A query with no parameter and no options returns an error. A
 // query with options uses the value of the first option.
 //
@@ -84,7 +85,7 @@
 // Call [Root.Trace] to get an [EvaluationTrace]. A trace is a tree that
 // mirrors the order of operations. Each node records the source expression,
 // the result, the operation, and the child nodes. A dice leaf holds the
-// rolled [dice.RollerGroup].
+// rolled [RolledDice].
 //
 // [EvaluationTrace.String] renders the trace as an expression. Dice leaves
 // are replaced by their rolled results. [EvaluationTrace.DiceGroups] returns
@@ -108,6 +109,8 @@
 //   - [ErrInvalidArgCount] and [ErrNotEnoughArgs] for a function call with
 //     the wrong number of arguments.
 //   - [ErrInvalidStructField] for a malformed AST.
+//   - [ErrNoDiceRoller] for evaluating a dice term without a [DiceRoller] in
+//     the context.
 //
 // # Linting
 //
