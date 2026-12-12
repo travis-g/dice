@@ -7,6 +7,9 @@ debug
 coverage.out
 .vscode
 
+/*.md
+TODO.org
+
 # macOS
 .DS_Store
 .AppleDouble
