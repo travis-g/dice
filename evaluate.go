@@ -24,9 +24,28 @@ type ExpressionResult struct {
 	// Dice is the list of dice groups rolled as part of the expression.
 	Dice []*RollerGroup `json:"dice,omitempty"`
 
-	// Trace is the full evaluation tree of the expression, preserving each step
-	// of the evaluation in order of operations.
-	Trace *ast.EvaluationTrace `json:"trace,omitempty"`
+	// Trace is the full dice-aware evaluation tree of the expression,
+	// preserving each step of the evaluation in order of operations.
+	Trace *EvaluationTrace `json:"trace,omitempty"`
+}
+
+// An EvaluationTrace is a dice-aware evaluation trace. It wraps the pure math
+// trace from the ast package, the dice groups rolled before evaluation, and the
+// rendered rolled expression.
+type EvaluationTrace struct {
+	// AST is the ast package's trace after dice terms were replaced by their
+	// totals.
+	AST *ast.EvaluationTrace `json:"ast,omitempty"`
+
+	// Dice is the list of dice groups rolled as part of the expression.
+	Dice []*RollerGroup `json:"dice,omitempty"`
+
+	// Rolled is the expression with dice terms replaced by their rolled
+	// groups.
+	Rolled string `json:"rolled"`
+
+	// Value is the expression's evaluated total.
+	Value float64 `json:"value"`
 }
 
 // String implements fmt.Stringer.
@@ -57,9 +76,10 @@ could be a simple expression or more complex.
 	min(d20,d20)+1
 	floor(max(d20,2d12k1)/2+3)
 
-Expressions are parsed and evaluated by the ast package, and dice terms are
-rolled by this package. Context parameters are resolved from query expressions
-such as ?{name} during evaluation.
+The ast package parses the expression but does not roll dice. This package
+substitutes each rolled total into the parsed tree before the ast package
+evaluates the remaining math. Context parameters are resolved from query
+expressions such as ?{name} during evaluation.
 */
 func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResult, error) {
 	// ensure the context has a roll counter and maximum rolls, if not present
@@ -67,7 +87,6 @@ func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResu
 
 	de := &ExpressionResult{
 		Original: expression,
-		Dice:     make([]*RollerGroup, 0),
 	}
 
 	// check for context expiry before evaluating
@@ -85,8 +104,13 @@ func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResu
 		return nil, ast.ErrNilExpression
 	}
 
-	// inject this package's roller so dice terms can be evaluated
-	ctx = context.WithValue(ctx, ast.CtxKeyDiceRoller, astRoller{})
+	// roll dice and replace each term with its total
+	resolver := &diceResolver{ctx: ctx}
+	rolled, err := resolver.resolveRoot(root, 0)
+	if err != nil {
+		return nil, err
+	}
+
 	trace, err := root.Trace(ctx)
 	if err != nil {
 		return nil, err
@@ -95,12 +119,14 @@ func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResu
 		return de, ErrNilResult
 	}
 
-	de.Trace = trace
+	de.Dice = resolver.groups
 	de.Result = trace.Value
-	de.Rolled = trace.String()
-	for _, group := range trace.DiceGroups() {
-		// the roller injected above always returns RollerGroups
-		de.Dice = append(de.Dice, group.(*RollerGroup))
+	de.Rolled = rolled.text
+	de.Trace = &EvaluationTrace{
+		AST:    trace,
+		Dice:   resolver.groups,
+		Rolled: rolled.text,
+		Value:  trace.Value,
 	}
 
 	return de, nil

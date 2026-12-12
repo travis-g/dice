@@ -205,6 +205,88 @@ func TestEvaluateExpression(t *testing.T) {
 	global = de
 }
 
+func TestEvaluateExpressionDiceNotation(t *testing.T) {
+	testCases := []struct {
+		expression string
+		result     float64
+	}{
+		{"1d1", 1},
+		{"1d1-1", 0},
+		{"1d0-1", -1},
+		{"2d1dl-1", 0},
+		{"2d0", 0},
+		{"2d0-1d0", 0},
+		{"2d1d1", 1},
+		{"2d1k1", 1},
+		{"2d1d", 1},
+		{"2d1d2", 0},
+	}
+	var de *ExpressionResult
+	for _, tc := range testCases {
+		t.Run(tc.expression, func(t *testing.T) {
+			de, err := EvaluateExpression(makeTestContext(), tc.expression)
+			if err != nil {
+				t.Fatalf("error evaluating %q: %s", tc.expression, err)
+			}
+			if de.Result != tc.result {
+				t.Errorf("evaluated %s; got result %v, wanted %v", tc.expression, de.Result, tc.result)
+			}
+		})
+	}
+	global = de
+}
+
+func TestEvaluateExpressionRolled(t *testing.T) {
+	ctx := context.WithValue(makeTestContext(), ast.CtxKeyParameters, map[string]string{
+		"math": "2+3",
+		"roll": "1d1",
+	})
+	tests := []struct {
+		name       string
+		expression string
+		want       string
+	}{
+		{"pure math", "1+2*3", "1+2*3"},
+		{"single die", "1d1", "[1]"},
+		{"multiple dice", "2d1", "[1, 1]"},
+		{"dice and math", "2d1+3", "[1, 1]+3"},
+		{"subexpression", "(1d1+2)*3", "([1]+2)*3"},
+		{"function", "max(1d1, 2)", "max([1], 2)"},
+		{"query value", "?{math}*2", "(2+3)*2"},
+		{"query dice", "?{roll}+1", "[1]+1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			de, err := EvaluateExpression(ctx, tt.expression)
+			if err != nil {
+				t.Fatalf("error evaluating %q: %s", tt.expression, err)
+			}
+			if de.Rolled != tt.want {
+				t.Errorf("EvaluateExpression(%q).Rolled = %q, want %q", tt.expression, de.Rolled, tt.want)
+			}
+		})
+	}
+}
+
+func TestEvaluateExpressionTrace(t *testing.T) {
+	de, err := EvaluateExpression(makeTestContext(), "1d1+2")
+	if err != nil {
+		t.Fatalf("error evaluating: %s", err)
+	}
+	if de.Trace == nil || de.Trace.AST == nil {
+		t.Fatal("EvaluateExpression() trace is nil")
+	}
+	if got := de.Trace.Rolled; got != "[1]+2" {
+		t.Errorf("Trace.Rolled = %q, want %q", got, "[1]+2")
+	}
+	if got := de.Trace.Value; got != 3 {
+		t.Errorf("Trace.Value = %v, want %v", got, 3)
+	}
+	if got := len(de.Trace.Dice); got != 1 {
+		t.Errorf("len(Trace.Dice) = %v, want 1", got)
+	}
+}
+
 func TestEvaluateExpressionQueryParameters(t *testing.T) {
 	ctx := context.WithValue(NewContextFromContext(context.Background()), ast.CtxKeyParameters, map[string]string{
 		"foo":  "1d1",
