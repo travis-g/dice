@@ -1,6 +1,7 @@
 package ast
 
 import (
+	"errors"
 	"testing"
 )
 
@@ -30,19 +31,8 @@ func TestEvaluateRoot(t *testing.T) {
 		{"abs(0-3)", 3, false},
 		{"max(1 + 2, 0)", 3, false},
 		{"min(1 + 2, 0)", 0, false},
-		{"1d1", 1, false},
-		{"1d1-1", 0, false},
-		{"1d0-1", -1, false},
-		{"2d1dl-1", 0, false},
 		{"-1", -1, false},
 		{"1--1", 2, false},
-		{"2d0", 0, false},
-		{"2d0-1d0", 0, false},
-		{"2d1d1", 1, false},
-		{"2d1k1", 1, false},
-		{"2d1d", 1, false},
-		{"2d1k1", 1, false},
-		{"2d1d2", 0, false},
 		{"?{foo}", 1, false},
 		{"?{bar}", 3, false},
 		{"?{foo}+?{bar}", 4, false},
@@ -51,7 +41,6 @@ func TestEvaluateRoot(t *testing.T) {
 		{"min(?{foo}, 2)", 1, false},
 		{"min(?{unset|1}, 2)", 1, false},
 		{"max(?{foo}, 2)", 2, false},
-		{"max(?{roll}, 41)", 41, false},
 		{"?{macro}", 2, false},
 		{"?{2d20}", 1, false},
 	}
@@ -69,6 +58,68 @@ func TestEvaluateRoot(t *testing.T) {
 			}
 			if err == nil && got != tc.want {
 				t.Fatalf("Evaluate() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestEvaluateRootContainsDice(t *testing.T) {
+	ctx := newContextWithParams(testParams)
+	tests := []struct {
+		name       string
+		expression string
+		want       bool
+	}{
+		{"pure math", "1+2*3", false},
+		{"dice", "1d6", true},
+		{"dice and math", "1+1d6", true},
+		{"dice in function", "max(1, 1d6)", true},
+		{"dice in subexpression", "(1d6+1)*2", true},
+		{"dice query", "?{roll}", true},
+		{"pure query", "?{bar}", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root, err := ParseString(tt.expression, false)
+			if err != nil {
+				t.Fatalf("parse error: %v", err)
+			}
+			if got := root.ContainsDice(ctx); got != tt.want {
+				t.Errorf("ContainsDice() = %v, want %v", got, tt.want)
+			}
+			_, err = root.Evaluate(ctx)
+			if tt.want {
+				if !errors.Is(err, ErrContainsDice) {
+					t.Errorf("Evaluate() error = %v, want %v", err, ErrContainsDice)
+				}
+				return
+			}
+			if err != nil {
+				t.Errorf("Evaluate() error = %v", err)
+			}
+		})
+	}
+}
+
+func TestEvaluateRootDiceErrorPrecedence(t *testing.T) {
+	ctx := newContextWithParams(testParams)
+	tests := []struct {
+		name       string
+		expression string
+		wantErr    error
+	}{
+		{"division after dice", "1d6 + (1/0)", ErrDivisionByZero},
+		{"division before dice", "1/0 + 1d6", ErrDivisionByZero},
+		{"division in function argument", "min(1d6, 1/0)", ErrDivisionByZero},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root, err := ParseString(tt.expression, false)
+			if err != nil {
+				t.Fatalf("parse error: %v", err)
+			}
+			if _, err := root.Evaluate(ctx); !errors.Is(err, tt.wantErr) {
+				t.Errorf("Evaluate() error = %v, want %v", err, tt.wantErr)
 			}
 		})
 	}

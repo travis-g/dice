@@ -18,8 +18,9 @@ func ExampleParseString() {
 	// Output: 2d6 + 3
 }
 
-// ExampleRoot_Evaluate evaluates a parsed expression. Dice terms require a
-// [ast.DiceRoller] in the context; use dice.EvaluateExpression to roll them.
+// ExampleRoot_Evaluate evaluates a parsed expression. An expression that
+// contains a dice term returns [ast.ErrContainsDice]; use the
+// github.com/travis-g/dice package to roll dice.
 func ExampleRoot_Evaluate() {
 	root, err := ast.ParseString("min(1, 2)+3", false)
 	if err != nil {

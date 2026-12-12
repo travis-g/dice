@@ -14,7 +14,7 @@ type Tracer interface {
 // mirrors the operation that produced Value, preserving the order of operations
 // as a tree.
 type EvaluationTrace struct {
-	// Expression is the node's expression before any dice were rolled.
+	// Expression is the node's source expression.
 	Expression string `json:"expression"`
 
 	// Value is the node's evaluated result.
@@ -25,48 +25,18 @@ type EvaluationTrace struct {
 	// Function calls use the lowercased function name. Leaf nodes have no Op.
 	Op string `json:"op,omitempty"`
 
-	// Dice is the rolled group for dice leaf nodes.
-	Dice RolledDice `json:"dice,omitempty"`
-
 	// Children are the operands combined into this node, in evaluation order.
 	Children []*EvaluationTrace `json:"children,omitempty"`
 }
 
-// String renders the trace as an expression with dice leaves replaced by their
-// rolled results.
+// String renders the trace as an expression.
 func (t *EvaluationTrace) String() string {
 	return t.render(0)
-}
-
-// DiceGroups returns every rolled dice group within the trace in evaluation
-// order.
-func (t *EvaluationTrace) DiceGroups() []RolledDice {
-	if t == nil {
-		return nil
-	}
-	groups := make([]RolledDice, 0)
-	t.collectDiceGroups(&groups)
-	return groups
-}
-
-func (t *EvaluationTrace) collectDiceGroups(groups *[]RolledDice) {
-	if t == nil {
-		return
-	}
-	if t.Dice != nil {
-		*groups = append(*groups, t.Dice)
-	}
-	for _, child := range t.Children {
-		child.collectDiceGroups(groups)
-	}
 }
 
 func (t *EvaluationTrace) render(parentPrecedence int) string {
 	if t == nil {
 		return ""
-	}
-	if t.Dice != nil {
-		return t.Dice.Expression()
 	}
 	switch t.Op {
 	case "":

@@ -4,15 +4,6 @@ import (
 	"testing"
 )
 
-// newTraceGroup returns a rolled group of dice with the supplied face values.
-func newTraceGroup(values ...float64) RolledDice {
-	faces := make([]float64, len(values))
-	for i, v := range values {
-		faces[i] = v
-	}
-	return &fakeRolledDice{faces: faces}
-}
-
 func TestEvaluationTrace_String(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -20,37 +11,48 @@ func TestEvaluationTrace_String(t *testing.T) {
 		want  string
 	}{
 		{
-			name:  "dice leaf",
-			trace: &EvaluationTrace{Dice: newTraceGroup(2, 3, 4)},
-			want:  "[2, 3, 4]",
+			name:  "number leaf",
+			trace: &EvaluationTrace{Expression: "5"},
+			want:  "5",
 		},
 		{
-			name: "dice in binary op",
+			name: "binary op",
 			trace: &EvaluationTrace{
 				Op: "+",
 				Children: []*EvaluationTrace{
-					{Dice: newTraceGroup(2, 3, 4)},
+					{Expression: "2"},
 					{Expression: "5"},
 				},
 			},
-			want: "[2, 3, 4]+5",
+			want: "2+5",
 		},
 		{
-			name: "dice wrapped by precedence",
+			name: "op wrapped by precedence",
 			trace: &EvaluationTrace{
 				Op: "*",
 				Children: []*EvaluationTrace{
 					{
 						Op: "+",
 						Children: []*EvaluationTrace{
-							{Dice: newTraceGroup(2, 3)},
+							{Expression: "2"},
 							{Expression: "5"},
 						},
 					},
 					{Expression: "2"},
 				},
 			},
-			want: "([2, 3]+5)*2",
+			want: "(2+5)*2",
+		},
+		{
+			name: "function",
+			trace: &EvaluationTrace{
+				Op: "max",
+				Children: []*EvaluationTrace{
+					{Expression: "1"},
+					{Expression: "2"},
+				},
+			},
+			want: "max(1, 2)",
 		},
 	}
 	for _, tt := range tests {

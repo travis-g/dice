@@ -330,10 +330,7 @@ var testParams map[string]string = map[string]string{
 }
 
 func newContextWithParams(params map[string]string) context.Context {
-	return context.WithValue(
-		context.WithValue(context.Background(), CtxKeyDiceRoller, fakeRoller{}),
-		CtxKeyParameters, params,
-	)
+	return context.WithValue(context.Background(), CtxKeyParameters, params)
 }
 
 type astTestCase struct {

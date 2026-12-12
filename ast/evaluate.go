@@ -2,15 +2,20 @@ package ast
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
 	"strings"
 )
 
+// maxQueryDepth bounds recursive query resolution.
+const maxQueryDepth = 32
+
 // Trace evaluates the AST rooted at a Root node and returns the full evaluation
-// trace. Query values are resolved from context parameters or query options,
-// and dice terms are rolled by the [DiceRoller] in the context.
+// trace. Query values are resolved from context parameters or query options.
+// A tree that contains a dice term returns [ErrContainsDice] after evaluating
+// every pure subexpression.
 func (r *Root) Trace(ctx context.Context) (*EvaluationTrace, error) {
 	if r == nil {
 		return nil, ErrInvalidStructField
@@ -22,8 +27,9 @@ func (r *Root) Trace(ctx context.Context) (*EvaluationTrace, error) {
 }
 
 // Evaluate computes the numeric result of the AST rooted at a Root node.
-// Query values are resolved from context parameters or query options, and dice
-// terms are rolled by the [DiceRoller] in the context.
+// Query values are resolved from context parameters or query options. A tree
+// that contains a dice term returns [ErrContainsDice] after evaluating every
+// pure subexpression.
 func (r *Root) Evaluate(ctx context.Context) (float64, error) {
 	trace, err := r.Trace(ctx)
 	if err != nil {
@@ -33,6 +39,43 @@ func (r *Root) Evaluate(ctx context.Context) (float64, error) {
 		return 0, nil
 	}
 	return trace.Value, nil
+}
+
+// ContainsDice reports whether the tree contains a dice term. Query values
+// resolved from context parameters or options are checked recursively.
+func (r *Root) ContainsDice(ctx context.Context) bool {
+	return nodeContainsDice(ctx, r, 0)
+}
+
+func nodeContainsDice(ctx context.Context, node Node, depth int) bool {
+	found := false
+	_ = Walk(ctx, node, func(ctx context.Context, n Node, err error) error {
+		switch n := n.(type) {
+		case *Term:
+			if n.Dice != nil {
+				found = true
+				return SkipAll
+			}
+		case *Query:
+			if depth >= maxQueryDepth {
+				return nil
+			}
+			value, ok := n.Value(ctx)
+			if !ok {
+				return nil
+			}
+			parsed, err := ParseString(value, false)
+			if err != nil {
+				return nil
+			}
+			if nodeContainsDice(ctx, parsed, depth+1) {
+				found = true
+				return SkipAll
+			}
+		}
+		return nil
+	})
+	return found
 }
 
 func (r *Root) Resolve(ctx context.Context) (Node, error) {
@@ -62,13 +105,32 @@ func (e *Expr) evaluate(ctx context.Context) (*EvaluationTrace, error) {
 	if e == nil || e.L == nil {
 		return nil, ErrInvalidStructField
 	}
+
+	// Terms are combined in contiguous runs. A dice term ends the current run
+	// because its value is unknown, but every pure run is still evaluated so
+	// that real math errors take precedence over ErrContainsDice.
+	run := make([]exprValue, 0, len(e.R)+1)
+	runOps := make([]string, 0, len(e.R))
+	containsDice := false
+	flush := func() (exprValue, error) {
+		if len(run) == 0 {
+			return exprValue{}, nil
+		}
+		result, err := evaluateValues(run, runOps)
+		run = run[:0]
+		runOps = runOps[:0]
+		return result, err
+	}
+
 	first, err := e.L.evaluate(ctx)
 	if err != nil {
-		return nil, err
+		if !errors.Is(err, ErrContainsDice) {
+			return nil, err
+		}
+		containsDice = true
+	} else {
+		run = append(run, exprValue{value: first.Value, trace: first})
 	}
-	values := make([]exprValue, 0, len(e.R)+1)
-	values = append(values, exprValue{value: first.Value, trace: first})
-	ops := make([]string, 0, len(e.R))
 
 	for _, opTerm := range e.R {
 		if opTerm == nil || opTerm.Term == nil {
@@ -76,15 +138,27 @@ func (e *Expr) evaluate(ctx context.Context) (*EvaluationTrace, error) {
 		}
 		term, err := opTerm.Term.evaluate(ctx)
 		if err != nil {
-			return nil, err
+			if !errors.Is(err, ErrContainsDice) {
+				return nil, err
+			}
+			containsDice = true
+			if _, err := flush(); err != nil {
+				return nil, err
+			}
+			continue
 		}
-		values = append(values, exprValue{value: term.Value, trace: term})
-		ops = append(ops, opTerm.Op)
+		run = append(run, exprValue{value: term.Value, trace: term})
+		if len(run) > 1 {
+			runOps = append(runOps, opTerm.Op)
+		}
 	}
 
-	result, err := evaluateValues(values, ops)
+	result, err := flush()
 	if err != nil {
 		return nil, err
+	}
+	if containsDice {
+		return nil, ErrContainsDice
 	}
 	return result.trace, nil
 }
@@ -126,6 +200,7 @@ func (f *Func) evaluate(ctx context.Context) (*EvaluationTrace, error) {
 	}
 	children := make([]*EvaluationTrace, 0)
 	args := make([]float64, 0)
+	containsDice := false
 	if f.Args != nil {
 		for _, arg := range f.Args.Arg {
 			if arg == nil {
@@ -133,11 +208,18 @@ func (f *Func) evaluate(ctx context.Context) (*EvaluationTrace, error) {
 			}
 			child, err := arg.evaluate(ctx)
 			if err != nil {
-				return nil, err
+				if !errors.Is(err, ErrContainsDice) {
+					return nil, err
+				}
+				containsDice = true
+				continue
 			}
 			children = append(children, child)
 			args = append(args, child.Value)
 		}
+	}
+	if containsDice {
+		return nil, ErrContainsDice
 	}
 	name := strings.ToLower(f.Name)
 	value, err := evaluateFunction(name, args)
@@ -299,23 +381,7 @@ func (t *Term) evaluate(ctx context.Context) (*EvaluationTrace, error) {
 			Value:      *t.Number,
 		}, nil
 	case t.Dice != nil:
-		roller, ok := ctx.Value(CtxKeyDiceRoller).(DiceRoller)
-		if !ok {
-			return nil, ErrNoDiceRoller
-		}
-		rolled, err := roller.RollDice(ctx, t.Dice, t.Modifiers, t.GroupModifier)
-		if err != nil {
-			return nil, err
-		}
-		total, err := rolled.Total(ctx)
-		if err != nil {
-			return nil, err
-		}
-		return &EvaluationTrace{
-			Expression: t.String(),
-			Value:      total,
-			Dice:       rolled,
-		}, nil
+		return nil, ErrContainsDice
 	case t.Func != nil:
 		return t.Func.evaluate(ctx)
 	default:

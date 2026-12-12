@@ -23,6 +23,7 @@ var (
 	ErrDivisionByZero  = errors.New("division by zero")
 	ErrInvalidArgCount = errors.New("invalid argument count")
 	ErrNotEnoughArgs   = errors.New("not enough args")
+	ErrContainsDice    = errors.New("expression contains dice")
 )
 
 // Stringer is an interface for AST nodes that can be converted back into
