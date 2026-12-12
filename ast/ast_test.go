@@ -191,6 +191,10 @@ var moreCases = []expressionTestCase{
 	{"1d20!p>8", nil, false},
 	{"1d20!!", nil, false},
 	{"1d20!!>8", nil, false},
+	{"5d6!s", nil, false}, // bare exploding modifier
+	{"1d20!s", nil, false},
+	{"1d20r>1s", nil, false},
+	{"1d20cs>2s", nil, false},
 	{"1d20r1r2", nil, false},
 	{"1d20>1", ptr(1.0), false}, // success/failure modifiers
 	{"1d20r1r2>4", nil, false},

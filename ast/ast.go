@@ -412,6 +412,7 @@ var rules = lexer.Rules{
 	"Comparison": {
 		{Name: "ComparisonOp", Pattern: `[<>=]`, Action: lexer.Push("ModifierValue")},
 		{Name: "ComparisonValue", Pattern: `-?\d+`, Action: lexer.Pop()},
+		lexer.Return(),
 	},
 	"ModifierValue": {
 		{Name: "ComparisonValue", Pattern: `-?\d+`, Action: lexer.Pop()},
