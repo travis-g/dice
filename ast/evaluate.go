@@ -170,25 +170,35 @@ func (q *Query) Evaluate(ctx context.Context) (float64, error) {
 	return trace.Value, nil
 }
 
-func (q *Query) evaluate(ctx context.Context) (*EvaluationTrace, error) {
+// Value resolves the query's raw value from context parameters or its first
+// option, reporting whether a value was found. It does not evaluate the value.
+func (q *Query) Value(ctx context.Context) (string, bool) {
 	if q == nil {
-		return nil, ErrInvalidStructField
+		return "", false
 	}
-
 	if value, ok := resolveQueryParameter(ctx, q.Name); ok {
-		return q.traceResolved(ctx, value)
+		return value, true
 	}
-
 	if len(q.Options) == 0 {
-		return nil, fmt.Errorf("unresolved query %q", q.Name)
+		return "", false
 	}
-
 	option := q.Options[0]
 	value := strings.TrimSpace(option.OptionValue)
 	if value == "" {
 		value = strings.TrimSpace(option.OptionLabel)
 	}
-	if value == "" {
+	return value, value != ""
+}
+
+func (q *Query) evaluate(ctx context.Context) (*EvaluationTrace, error) {
+	if q == nil {
+		return nil, ErrInvalidStructField
+	}
+	value, ok := q.Value(ctx)
+	if !ok {
+		if len(q.Options) == 0 {
+			return nil, fmt.Errorf("unresolved query %q", q.Name)
+		}
 		return nil, fmt.Errorf("query %q has no resolvable option", q.Name)
 	}
 	return q.traceResolved(ctx, value)
