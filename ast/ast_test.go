@@ -22,8 +22,27 @@ var (
 	_ Stringer = (*OpTerm)(nil)
 	_ Stringer = (*Query)(nil)
 	_ Stringer = (*QueryOption)(nil)
+	_ Stringer = (*Quantity)(nil)
 	_ Stringer = (*Root)(nil)
 	_ Stringer = (*Term)(nil)
+
+	// Quantity is not a Node, so check the standard library interface too.
+	_ fmt.Stringer = (*Quantity)(nil)
+)
+
+// Ensure that all walkable AST types implement the Node interface.
+var (
+	_ Node = (*Args)(nil)
+	_ Node = (*Dice)(nil)
+	_ Node = (*Expr)(nil)
+	_ Node = (*Func)(nil)
+	_ Node = (*GroupModifier)(nil)
+	_ Node = (*Modifier)(nil)
+	_ Node = (*OpTerm)(nil)
+	_ Node = (*Query)(nil)
+	_ Node = (*QueryOption)(nil)
+	_ Node = (*Root)(nil)
+	_ Node = (*Term)(nil)
 )
 
 func TestRoot_String(t *testing.T) {

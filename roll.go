@@ -14,8 +14,6 @@ type diceRoller struct {
 	groups []*Group
 }
 
-var _ ast.Roller = (*diceRoller)(nil)
-
 // Roll rolls a dice term and returns its total and rendered result.
 func (e *diceRoller) Roll(ctx context.Context, d *ast.Dice, modifiers []*ast.Modifier, groupModifiers []*ast.GroupModifier) (float64, string, error) {
 	group, err := rollDiceGroup(ctx, d, modifiers, groupModifiers)

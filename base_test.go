@@ -7,7 +7,10 @@ import (
 )
 
 // Ensure package sources implement the necessary interfaces.
-var _ = (rand.Source64)(&csprngSource{})
+var (
+	_ rand.Source   = (*csprngSource)(nil)
+	_ rand.Source64 = (*csprngSource)(nil)
+)
 
 // Set of basic range sizes.
 var benchmarks = []struct {

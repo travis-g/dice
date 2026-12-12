@@ -1,8 +1,12 @@
 package ast
 
 import (
+	"fmt"
 	"testing"
 )
+
+// Ensure EvaluationTrace implements fmt.Stringer.
+var _ fmt.Stringer = (*EvaluationTrace)(nil)
 
 func TestEvaluationTrace_String(t *testing.T) {
 	tests := []struct {

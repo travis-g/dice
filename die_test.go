@@ -2,11 +2,16 @@ package dice
 
 import (
 	"context"
+	"fmt"
 	"testing"
 )
 
-// ensure Die implements Roller
-var _ Roller = (*Die)(nil)
+// Ensure Die and DieType implement the interfaces they are expected to.
+var (
+	_ Roller       = (*Die)(nil)
+	_ fmt.Stringer = (*Die)(nil)
+	_ fmt.Stringer = DieType("")
+)
 
 func TestDie_Roll(t *testing.T) {
 	tests := []struct {

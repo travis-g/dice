@@ -1,6 +1,9 @@
 package ast
 
-import "context"
+import (
+	"context"
+	"fmt"
+)
 
 // A Roller rolls dice terms on behalf of [Root.TraceWith]. It returns the
 // term's total and its rendered result, such as "[2, 3, 4]". The ast package
@@ -11,6 +14,8 @@ type Roller interface {
 
 // contextKey is an internal custom type for request context keys.
 type contextKey string
+
+var _ fmt.Stringer = contextKey("")
 
 func (k contextKey) String() string {
 	return "ast context value " + string(k)

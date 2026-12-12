@@ -2,12 +2,15 @@ package dice
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/travis-g/dice/ast"
 )
 
 // internal custom type for request context keys
 type contextKey string
+
+var _ fmt.Stringer = contextKey("")
 
 func (k contextKey) String() string {
 	return "dice context value " + string(k)

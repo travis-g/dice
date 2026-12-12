@@ -9,10 +9,10 @@ import (
 	"github.com/travis-g/dice/ast"
 )
 
-// Check implements
+// Ensure EvaluationTrace implements the formatter interfaces.
 var (
-	_ = fmt.Stringer(&EvaluationTrace{})
-	_ = fmt.GoStringer(&EvaluationTrace{})
+	_ fmt.Stringer   = (*EvaluationTrace)(nil)
+	_ fmt.GoStringer = (*EvaluationTrace)(nil)
 )
 
 // write-only global variable to prevent compiler optimizations

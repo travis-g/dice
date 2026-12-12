@@ -4,16 +4,31 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 )
 
-var _ = Modifier(&RerollModifier{})
-var _ = Modifier(&DropKeepModifier{})
-var _ = Modifier(&ExplodeModifier{})
-var _ = Modifier(&SortModifier{})
-var _ = Modifier(&CriticalSuccessModifier{})
-var _ = Modifier(&CriticalFailureModifier{})
+var (
+	_ Modifier = (*RerollModifier)(nil)
+	_ Modifier = (*DropKeepModifier)(nil)
+	_ Modifier = (*ExplodeModifier)(nil)
+	_ Modifier = (*SortModifier)(nil)
+	_ Modifier = (*CriticalSuccessModifier)(nil)
+	_ Modifier = (*CriticalFailureModifier)(nil)
+)
+
+// Ensure modifiers and their supporting types implement fmt.Stringer.
+var (
+	_ fmt.Stringer = (*RerollModifier)(nil)
+	_ fmt.Stringer = (*DropKeepModifier)(nil)
+	_ fmt.Stringer = (*ExplodeModifier)(nil)
+	_ fmt.Stringer = (*SortModifier)(nil)
+	_ fmt.Stringer = (*CriticalSuccessModifier)(nil)
+	_ fmt.Stringer = (*CriticalFailureModifier)(nil)
+	_ fmt.Stringer = (ModifierList)(nil)
+	_ fmt.Stringer = CompareOp(0)
+)
 
 func TestExplodeModifier_Valid(t *testing.T) {
 	tests := []struct {

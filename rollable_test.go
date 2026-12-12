@@ -11,10 +11,12 @@ import (
 	"github.com/travis-g/dice/ast"
 )
 
-var _ Roller = (*Group)(nil)
-
-// ensure a Group can be sorted.
-var _ sort.Interface = (*Group)(nil)
+// Ensure Group implements the interfaces it is expected to.
+var (
+	_ Roller         = (*Group)(nil)
+	_ sort.Interface = (*Group)(nil)
+	_ fmt.Stringer   = (*Group)(nil)
+)
 
 func newInt(i int) *int {
 	return &i

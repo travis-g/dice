@@ -117,6 +117,8 @@ type stubRoller struct {
 	terms []string
 }
 
+var _ Roller = (*stubRoller)(nil)
+
 func (s *stubRoller) Roll(ctx context.Context, d *Dice, modifiers []*Modifier, groupModifiers []*GroupModifier) (float64, string, error) {
 	s.terms = append(s.terms, d.String())
 	return 2, "[2]", nil

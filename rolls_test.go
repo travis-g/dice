@@ -4,7 +4,12 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"github.com/travis-g/dice/ast"
 )
+
+// Ensure diceRoller implements the interface the ast package consumes.
+var _ ast.Roller = (*diceRoller)(nil)
 
 // rollTestContext returns a context with a fresh roll counter and a maximum of
 // maxRolls rolls.
