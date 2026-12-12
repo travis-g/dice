@@ -1,12 +1,12 @@
 # ast
 
-Package `ast` parses and evaluates dice roll expressions. It builds an abstract syntax tree (AST) from an expression string, then evaluates the tree.
+Package `ast` parses dice roll expressions into an abstract syntax tree (AST), then evaluates the tree. It evaluates pure math and resolves query values but never rolls dice.
 
 ## Quick Start
 
-Parse an expression with `ast.ParseString`, then call `Root.Evaluate` or `Root.Trace`. The package evaluates pure math expressions and resolves query values, but it never rolls dice. An expression that contains a dice term returns `ast.ErrContainsDice` after evaluating every pure subexpression. To roll dice, use `dice.EvaluateExpression`. See [example_test.go](./example_test.go) for a complete, runnable example.
+Parse an expression with `ast.ParseString(expression, false)`, then call `Root.Evaluate(ctx)` for a value or `Root.Trace(ctx)` for an `ast.EvaluationTrace` that records each evaluation step. An expression that contains a dice term returns `ast.ErrContainsDice` after evaluating every pure subexpression.
 
-`root.Trace(ctx)` returns an `ast.EvaluationTrace` instead of a single value. The trace records each evaluation step.
+To roll dice during evaluation, pass an `ast.Roller` to `Root.TraceWith(ctx, roller)`. The `ast` package keeps traversal, precedence, queries, and traces; the roller supplies only each dice term's total. Package `dice` implements `ast.Roller` and provides `dice.EvaluateExpression` as a one-call entry point. See [example_test.go](./example_test.go) for a complete, runnable example.
 
 See [doc.go](./doc.go) for the full package documentation: expression syntax, modifiers, functions, query parameters, and errors.
 
@@ -17,6 +17,8 @@ Print the parser grammar as EBNF:
 ```sh
 go run ./cmd/dice ast -diagram
 ```
+
+The command prints EBNF text, not a rendered diagram. To render the grammar as a railroad diagram and serve it locally, run `make ast`.
 
 ### Grammar Diagram
 
