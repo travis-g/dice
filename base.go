@@ -34,17 +34,17 @@ type csprngSource struct{}
 
 // Seed is a noop: a [crypto.Reader] does not need to be seeded but this method
 // is required in order to implement [math/rand.Source].
-func (s *csprngSource) Seed(int64) {
+func (cs *csprngSource) Seed(int64) {
 	// noop
 }
 
 // Int63 satisfies the [math/rand.Source] interface.
-func (s *csprngSource) Int63() int64 {
-	return int64(s.Uint64() & ^uint64(1<<63))
+func (cs *csprngSource) Int63() int64 {
+	return int64(cs.Uint64() & ^uint64(1<<63))
 }
 
 // Uint64 satisfies the [math/rand.Source64] interface.
-func (s *csprngSource) Uint64() (u uint64) {
+func (cs *csprngSource) Uint64() (u uint64) {
 	err := binary.Read(crypto.Reader, binary.BigEndian, &u)
 	if err != nil {
 		panic(err)

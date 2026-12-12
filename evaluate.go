@@ -49,17 +49,17 @@ type EvaluationTrace struct {
 }
 
 // String implements fmt.Stringer.
-func (de *ExpressionResult) String() string {
-	if de == nil {
+func (er *ExpressionResult) String() string {
+	if er == nil {
 		return ""
 	}
 	// as there could be a float/decimal result, format the float properly
-	return fmt.Sprintf("%s = %s", de.Rolled, strconv.FormatFloat(de.Result, 'f', -1, 64))
+	return fmt.Sprintf("%s = %s", er.Rolled, strconv.FormatFloat(er.Result, 'f', -1, 64))
 }
 
 // GoString implements fmt.GoStringer.
-func (de *ExpressionResult) GoString() string {
-	return fmt.Sprintf("%#v", *de)
+func (er *ExpressionResult) GoString() string {
+	return fmt.Sprintf("%#v", *er)
 }
 
 /*
@@ -85,7 +85,7 @@ func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResu
 	// ensure the context has a roll counter and maximum rolls, if not present
 	ctx = NewContextFromContext(ctx)
 
-	de := &ExpressionResult{
+	er := &ExpressionResult{
 		Original: expression,
 	}
 
@@ -111,19 +111,19 @@ func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResu
 		return nil, err
 	}
 	if trace == nil {
-		return de, ErrNilResult
+		return er, ErrNilResult
 	}
 
 	rolled := trace.String()
-	de.Dice = roller.groups
-	de.Result = trace.Value
-	de.Rolled = rolled
-	de.Trace = &EvaluationTrace{
+	er.Dice = roller.groups
+	er.Result = trace.Value
+	er.Rolled = rolled
+	er.Trace = &EvaluationTrace{
 		AST:    trace,
 		Dice:   roller.groups,
 		Rolled: rolled,
 		Value:  trace.Value,
 	}
 
-	return de, nil
+	return er, nil
 }

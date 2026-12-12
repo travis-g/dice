@@ -305,24 +305,24 @@ type DropKeepModifier struct {
 
 // MarshalJSON marshals the modifier into JSON and includes an internal type
 // property.
-func (d *DropKeepModifier) MarshalJSON() ([]byte, error) {
+func (dk *DropKeepModifier) MarshalJSON() ([]byte, error) {
 	type alias DropKeepModifier
 	return json.Marshal(&struct {
 		Type string `json:"type"`
 		*alias
 	}{
 		Type:  ModifierTypeDropKeep,
-		alias: (*alias)(d),
+		alias: (*alias)(dk),
 	})
 }
 
-func (d *DropKeepModifier) String() string {
-	return string(d.Method)
+func (dk *DropKeepModifier) String() string {
+	return string(dk.Method)
 }
 
 // Apply executes a DropKeepModifier against a Roller. If the Roller is not a
 // Group an error is returned.
-func (d *DropKeepModifier) Apply(ctx context.Context, r Roller) error {
+func (dk *DropKeepModifier) Apply(ctx context.Context, r Roller) error {
 	group, ok := r.(*RollerGroup)
 	if !ok {
 		return ErrNotDiceGroup
@@ -339,23 +339,23 @@ func (d *DropKeepModifier) Apply(ctx context.Context, r Roller) error {
 		return ti < tj
 	})
 
-	switch d.Method {
+	switch dk.Method {
 	case DropKeepMethodDrop, DropKeepMethodDropLowest:
 		// drop lowest Num
-		for i := 0; i < d.Num && i < len(dice); i++ {
+		for i := 0; i < dk.Num && i < len(dice); i++ {
 			dice[i].Drop(ctx, true)
 		}
 	case DropKeepMethodKeep, DropKeepMethodKeepHighest:
 		// drop all but highest Num
-		for i := 0; i < len(dice)-d.Num && i < len(dice); i++ {
+		for i := 0; i < len(dice)-dk.Num && i < len(dice); i++ {
 			dice[i].Drop(ctx, true)
 		}
 	case DropKeepMethodDropHighest:
-		for i := len(dice) - d.Num; i < len(dice); i++ {
+		for i := len(dice) - dk.Num; i < len(dice); i++ {
 			dice[i].Drop(ctx, true)
 		}
 	case DropKeepMethodKeepLowest:
-		for i := d.Num; i < len(dice); i++ {
+		for i := dk.Num; i < len(dice); i++ {
 			dice[i].Drop(ctx, true)
 		}
 	default:
