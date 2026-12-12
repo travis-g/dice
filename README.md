@@ -35,14 +35,6 @@ make build
 
 See the `Makefile` for more.
 
-## Tips
-
-- Alias `dice eval` as `roll` in your shell if you get sick of specifying the subcommand.
-
-  ```sh
-  alias roll="dice eval"
-  ```
-
 [dice-notation]: https://en.wikipedia.org/wiki/Dice_notation
 [dice-reference]: https://wiki.roll20.net/Dice_Reference
 [pkg.go.dev]: https://pkg.go.dev/github.com/travis-g/dice
