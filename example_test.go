@@ -22,3 +22,19 @@ func ExampleDie_FullRoll() {
 	fmt.Println(die)
 	// Output: 1
 }
+
+// ExampleGroup constructs a group of dice with NewGroup, rolls the group, and
+// prints its kept dice and total.
+func ExampleGroup() {
+	group, _ := dice.NewGroup(3, 1, dice.TypePolyhedron, nil, nil)
+	_ = group.FullRoll(context.TODO())
+	fmt.Println(group)
+	// Output: [1, 1, 1] => 3
+}
+
+// ExampleRollNotation parses a dice notation term into a group and rolls it.
+func ExampleRollNotation() {
+	group, _ := dice.RollNotation(context.TODO(), "4d1kh3")
+	fmt.Println(group)
+	// Output: [1, 1, 1] => 3
+}
