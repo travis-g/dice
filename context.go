@@ -2,6 +2,8 @@ package dice
 
 import (
 	"context"
+
+	"github.com/travis-g/dice/ast"
 )
 
 // internal custom type for request context keys
@@ -20,11 +22,10 @@ var CtxKeyTotalRolls = contextKey("total rolls")
 // the context.
 var CtxKeyMaxRolls = contextKey("max rolls")
 
-// Context keys that allow arbitrary parameters to be used in the request.
-var (
-	CtxKeyParameters = contextKey("parameters") // map[string]string
-	CtxKeyFunctions  = contextKey("functions")  // unimplemented
-)
+// CtxKeyParameters is an alias of [ast.CtxKeyParameters].
+//
+// Deprecated: use [ast.CtxKeyParameters].
+var CtxKeyParameters = ast.CtxKeyParameters
 
 // NewContextFromContext makes a child context from a given context, including
 // setting the context's maximum rolls and adding a roll counter if not present.
@@ -60,10 +61,11 @@ func CtxMaxRolls(ctx context.Context) (uint64, error) {
 	return MaxRolls, ErrContextKeyMissing
 }
 
-// CtxParameters returns the context's arbitrary parameters. If missing, it
-// returns an empty map and [ErrContextKeyMissing].
+// CtxParameters returns the context's arbitrary parameters, as set under
+// [ast.CtxKeyParameters]. If missing, it returns an empty map and
+// [ErrContextKeyMissing].
 func CtxParameters(ctx context.Context) (map[string]string, error) {
-	if params, ok := ctx.Value(CtxKeyParameters).(map[string]string); ok {
+	if params, ok := ctx.Value(ast.CtxKeyParameters).(map[string]string); ok {
 		return params, nil
 	}
 	return make(map[string]string), ErrContextKeyMissing

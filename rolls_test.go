@@ -21,15 +21,7 @@ func rollTestContext(t *testing.T, maxRolls uint64) context.Context {
 // the final roll count and any error encountered along the way.
 func rollNotation(t *testing.T, ctx context.Context, notation string) (uint64, error) {
 	t.Helper()
-	props, err := ParseNotation(ctx, notation)
-	if err != nil {
-		return 0, err
-	}
-	group, err := NewRollerGroup(&props)
-	if err != nil {
-		return 0, err
-	}
-	err = group.FullRoll(ctx)
+	_, err := RollNotation(ctx, notation)
 	count, countErr := CtxTotalRolls(ctx)
 	if countErr != nil {
 		return 0, countErr

@@ -2,17 +2,15 @@ package ast
 
 import (
 	"testing"
-
-	"github.com/travis-g/dice"
 )
 
 // newTraceGroup returns a rolled group of dice with the supplied face values.
-func newTraceGroup(values ...float64) *dice.RollerGroup {
-	g := make(dice.Group, len(values))
+func newTraceGroup(values ...float64) RolledDice {
+	faces := make([]float64, len(values))
 	for i, v := range values {
-		g[i] = &dice.Die{Result: &dice.Result{Value: v}}
+		faces[i] = v
 	}
-	return &dice.RollerGroup{Group: g}
+	return &fakeRolledDice{faces: faces}
 }
 
 func TestEvaluationTrace_String(t *testing.T) {

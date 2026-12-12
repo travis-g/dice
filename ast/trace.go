@@ -3,8 +3,6 @@ package ast
 import (
 	"context"
 	"strings"
-
-	"github.com/travis-g/dice"
 )
 
 type Tracer interface {
@@ -28,7 +26,7 @@ type EvaluationTrace struct {
 	Op string `json:"op,omitempty"`
 
 	// Dice is the rolled group for dice leaf nodes.
-	Dice *dice.RollerGroup `json:"dice,omitempty"`
+	Dice RolledDice `json:"dice,omitempty"`
 
 	// Children are the operands combined into this node, in evaluation order.
 	Children []*EvaluationTrace `json:"children,omitempty"`
@@ -40,17 +38,18 @@ func (t *EvaluationTrace) String() string {
 	return t.render(0)
 }
 
-// DiceGroups returns every dice group within the trace in evaluation order.
-func (t *EvaluationTrace) DiceGroups() []*dice.RollerGroup {
+// DiceGroups returns every rolled dice group within the trace in evaluation
+// order.
+func (t *EvaluationTrace) DiceGroups() []RolledDice {
 	if t == nil {
 		return nil
 	}
-	groups := make([]*dice.RollerGroup, 0)
+	groups := make([]RolledDice, 0)
 	t.collectDiceGroups(&groups)
 	return groups
 }
 
-func (t *EvaluationTrace) collectDiceGroups(groups *[]*dice.RollerGroup) {
+func (t *EvaluationTrace) collectDiceGroups(groups *[]RolledDice) {
 	if t == nil {
 		return
 	}

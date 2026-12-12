@@ -24,7 +24,7 @@ func (o options) withContext(ctx context.Context) context.Context {
 		for k, v := range o.params {
 			params[k] = v
 		}
-		ctx = context.WithValue(ctx, dice.CtxKeyParameters, params)
+		ctx = context.WithValue(ctx, ast.CtxKeyParameters, params)
 	}
 	return ctx
 }
@@ -57,12 +57,12 @@ func astCommand(o options) error {
 	}
 	fmt.Println(out)
 
-	result, err := expr.Evaluate(ctx)
+	result, err := dice.EvaluateExpression(ctx, o.arg(0))
 	if err != nil {
 		return err
 	}
 
-	out, err = output(o, result)
+	out, err = output(o, result.Result)
 	if err != nil {
 		return err
 	}
@@ -76,7 +76,7 @@ func evalCommand(o options) error {
 	ctx := o.withContext(context.Background())
 
 	eval := o.arg(0)
-	exp, err := ast.EvaluateExpression(ctx, eval)
+	exp, err := dice.EvaluateExpression(ctx, eval)
 	if err != nil {
 		return err
 	}
@@ -94,15 +94,7 @@ func rollCommand(o options) error {
 	ctx := o.withContext(context.Background())
 
 	roll := o.arg(0)
-	props, err := dice.ParseNotation(ctx, roll)
-	if err != nil {
-		return err
-	}
-	group, err := dice.NewRollerGroup(&props)
-	if err != nil {
-		return err
-	}
-	err = group.FullRoll(ctx)
+	group, err := dice.RollNotation(ctx, roll)
 	if err != nil {
 		return err
 	}
@@ -239,7 +231,7 @@ func replScanner(o options) error {
 func evalLine(o options, line string) (string, error) {
 	ctx := o.withContext(context.Background())
 
-	exp, err := ast.EvaluateExpression(ctx, line)
+	exp, err := dice.EvaluateExpression(ctx, line)
 	if err != nil {
 		return "", err
 	}

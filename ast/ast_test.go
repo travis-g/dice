@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"reflect"
 	"testing"
-
-	"github.com/travis-g/dice"
 )
 
 // write-only global variable to prevent compiler optimizations
@@ -332,7 +330,10 @@ var testParams map[string]string = map[string]string{
 }
 
 func newContextWithParams(params map[string]string) context.Context {
-	return context.WithValue(context.Background(), dice.CtxKeyParameters, params)
+	return context.WithValue(
+		context.WithValue(context.Background(), CtxKeyDiceRoller, fakeRoller{}),
+		CtxKeyParameters, params,
+	)
 }
 
 type astTestCase struct {

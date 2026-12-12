@@ -1,0 +1,143 @@
+package dice
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/travis-g/dice/ast"
+)
+
+// astRoller is this package's [ast.DiceRoller], adapting AST dice terms to
+// [RollerGroup]s.
+type astRoller struct{}
+
+var _ ast.DiceRoller = astRoller{}
+
+// RollDice implements [ast.DiceRoller] by converting the AST dice term and its
+// modifiers into a RollerGroup and fully rolling it.
+func (astRoller) RollDice(ctx context.Context, d *ast.Dice, modifiers []*ast.Modifier, groupModifiers []*ast.GroupModifier) (ast.RolledDice, error) {
+	props, err := newRollerProperties(d, modifiers, groupModifiers)
+	if err != nil {
+		return nil, err
+	}
+	// Reject dice sets whose count alone would exceed the context's maximum
+	// number of rolls before any dice are allocated.
+	if max, _ := CtxMaxRolls(ctx); uint64(props.Count) > max {
+		return nil, ErrMaxRolls
+	}
+	group, err := NewRollerGroup(props)
+	if err != nil {
+		return nil, err
+	}
+	if err := group.FullRoll(ctx); err != nil {
+		return nil, err
+	}
+	return group, nil
+}
+
+// RollNotation parses a single dice notation term, such as "4d6kh3", and rolls
+// it, returning the resulting group.
+func RollNotation(ctx context.Context, notation string) (*RollerGroup, error) {
+	root, err := ast.ParseString(notation, false)
+	if err != nil {
+		return nil, err
+	}
+	if root == nil || root.Expr == nil || root.Expr.L == nil || len(root.Expr.R) > 0 {
+		return nil, fmt.Errorf("notation %q is not a single dice term", notation)
+	}
+	term := root.Expr.L
+	if term.Dice == nil || term.Func != nil || term.Query != nil || term.Number != nil || term.Subexpr != nil {
+		return nil, fmt.Errorf("notation %q is not a single dice term", notation)
+	}
+	ctx = NewContextFromContext(ctx)
+	rolled, err := (astRoller{}).RollDice(ctx, term.Dice, term.Modifiers, term.GroupModifier)
+	if err != nil {
+		return nil, err
+	}
+	group, ok := rolled.(*RollerGroup)
+	if !ok {
+		return nil, fmt.Errorf("unexpected rolled dice type %T", rolled)
+	}
+	return group, nil
+}
+
+// newRollerProperties converts an AST dice term into the RollerProperties
+// required by [NewRollerGroup].
+func newRollerProperties(d *ast.Dice, modifiers []*ast.Modifier, groupModifiers []*ast.GroupModifier) (*RollerProperties, error) {
+	if d == nil {
+		return nil, ast.ErrInvalidStructField
+	}
+	props := &RollerProperties{
+		DieModifiers:   ModifierList{},
+		GroupModifiers: ModifierList{},
+	}
+	if d.Fudge {
+		props.Type = TypeFudge
+		props.Size = 1
+	} else if d.Size != nil {
+		props.Size = *d.Size
+	}
+	if d.Count != nil {
+		props.Count = *d.Count
+	}
+	for _, m := range modifiers {
+		mod, err := newModifier(m)
+		if err != nil {
+			return nil, err
+		}
+		switch mod.(type) {
+		case *DropKeepModifier, *SortModifier:
+			props.GroupModifiers = append(props.GroupModifiers, mod)
+		default:
+			props.DieModifiers = append(props.DieModifiers, mod)
+		}
+	}
+	// Group modifiers (comparisons against the group total, such as f<19) are
+	// not yet implemented by this package and are ignored.
+	_ = groupModifiers
+	return props, nil
+}
+
+// newModifier converts an AST modifier into a Modifier of this package.
+func newModifier(m *ast.Modifier) (Modifier, error) {
+	if m == nil {
+		return nil, ErrNilModifier
+	}
+	typ := strings.ToLower(m.Type)
+
+	var compare CompareOp
+	if m.CompareOp != nil {
+		compare = LookupCompareOp(*m.CompareOp)
+	}
+	target := 0
+	if m.Value != nil {
+		target = *m.Value
+	}
+	compareTarget := &CompareTarget{Compare: compare, Target: target}
+
+	switch {
+	case typ == "r" || typ == "ro":
+		return &RerollModifier{CompareTarget: compareTarget, Once: typ == "ro"}, nil
+	case typ == "cs":
+		return &CriticalSuccessModifier{CompareTarget: compareTarget}, nil
+	case typ == "cf":
+		return &CriticalFailureModifier{CompareTarget: compareTarget}, nil
+	case strings.HasPrefix(typ, "!"):
+		return &ExplodeModifier{CompareTarget: compareTarget, Once: false}, nil
+	case typ == "d" || typ == "dl" || typ == "dh" || typ == "k" || typ == "kl" || typ == "kh":
+		num := 1
+		if m.Value != nil {
+			num = *m.Value
+		}
+		return &DropKeepModifier{Method: DropKeepMethod(typ), Num: num}, nil
+	case typ == "s" || typ == "sa" || typ == "sd":
+		direction := SortDirectionAscending
+		if typ == "sd" {
+			direction = SortDirectionDescending
+		}
+		return &SortModifier{Direction: direction}, nil
+	default:
+		return nil, fmt.Errorf("unknown modifier %q", m.Type)
+	}
+}

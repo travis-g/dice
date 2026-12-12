@@ -47,7 +47,7 @@ type options struct {
 }
 
 // keyValueFlag is a repeatable key=value flag used to supply arbitrary
-// parameters to a request's context ([dice.CtxKeyParameters]).
+// parameters to a request's context ([ast.CtxKeyParameters]).
 type keyValueFlag map[string]string
 
 var _ flag.Value = (*keyValueFlag)(nil)
