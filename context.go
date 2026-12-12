@@ -22,11 +22,6 @@ var CtxKeyTotalRolls = contextKey("total rolls")
 // the context.
 var CtxKeyMaxRolls = contextKey("max rolls")
 
-// CtxKeyParameters is an alias of [ast.CtxKeyParameters].
-//
-// Deprecated: use [ast.CtxKeyParameters].
-var CtxKeyParameters = ast.CtxKeyParameters
-
 // NewContextFromContext makes a child context from a given context, including
 // setting the context's maximum rolls and adding a roll counter if not present.
 func NewContextFromContext(ctx context.Context) context.Context {

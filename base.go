@@ -6,8 +6,6 @@ import (
 	"math"
 	"math/big"
 	"math/rand"
-	"regexp"
-	"strings"
 )
 
 // MaxRolls is the maximum number of rolls allowed for a request. It defaults to
@@ -80,30 +78,6 @@ func Must[T any](v T, err error) T {
 		panic(err)
 	}
 	return v
-}
-
-// quote returns the input string wrapped within quotation marks.
-func quote(s string) string {
-	var b strings.Builder
-	b.WriteRune('"')
-	b.WriteString(s)
-	b.WriteRune('"')
-	return b.String()
-}
-
-// FindNamedCaptureGroups finds string submatches within an input string based
-// on a compiled [regexp.Regexp] and returns a map of the named capture groups
-// with their captured submatches.
-func FindNamedCaptureGroups(exp *regexp.Regexp, in string) map[string]string {
-	submatches := exp.FindStringSubmatch(in)
-
-	captures := make(map[string]string)
-	for i, name := range exp.SubexpNames() {
-		if i != 0 && name != "" {
-			captures[name] = submatches[i]
-		}
-	}
-	return captures
 }
 
 // ptr is a helper that returns a pointer to the passed value.
