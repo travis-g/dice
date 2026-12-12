@@ -35,43 +35,43 @@ type EvaluationTrace struct {
 }
 
 // String renders the trace as an expression.
-func (t *EvaluationTrace) String() string {
-	return t.render(0)
+func (et *EvaluationTrace) String() string {
+	return et.render(0)
 }
 
-func (t *EvaluationTrace) render(parentPrecedence int) string {
-	if t == nil {
+func (et *EvaluationTrace) render(parentPrecedence int) string {
+	if et == nil {
 		return ""
 	}
-	switch t.Op {
+	switch et.Op {
 	case "":
-		if t.Rendered != "" {
-			return t.Rendered
+		if et.Rendered != "" {
+			return et.Rendered
 		}
-		return t.Expression
+		return et.Expression
 	case "()":
-		if len(t.Children) == 0 {
-			return t.Expression
+		if len(et.Children) == 0 {
+			return et.Expression
 		}
-		return "(" + t.Children[0].String() + ")"
+		return "(" + et.Children[0].String() + ")"
 	case "?{}":
-		if len(t.Children) == 0 {
-			return t.Expression
+		if len(et.Children) == 0 {
+			return et.Expression
 		}
-		return t.Children[0].render(parentPrecedence)
+		return et.Children[0].render(parentPrecedence)
 	}
-	precedence := opPrecedence(t.Op)
+	precedence := opPrecedence(et.Op)
 	if precedence == 0 {
-		args := make([]string, 0, len(t.Children))
-		for _, child := range t.Children {
+		args := make([]string, 0, len(et.Children))
+		for _, child := range et.Children {
 			args = append(args, child.String())
 		}
-		return t.Op + "(" + strings.Join(args, ", ") + ")"
+		return et.Op + "(" + strings.Join(args, ", ") + ")"
 	}
-	if len(t.Children) != 2 {
-		return t.Expression
+	if len(et.Children) != 2 {
+		return et.Expression
 	}
-	rendered := t.Children[0].render(precedence) + t.Op + t.Children[1].render(precedence)
+	rendered := et.Children[0].render(precedence) + et.Op + et.Children[1].render(precedence)
 	if precedence < parentPrecedence {
 		return "(" + rendered + ")"
 	}
