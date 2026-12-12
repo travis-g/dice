@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand"
 	"sort"
 	"testing"
+
+	"github.com/travis-g/dice/ast"
 )
 
 var _ Roller = (*Group)(nil)
@@ -34,6 +37,60 @@ func BenchmarkGroup(b *testing.B) {
 			for i := 0; i < b.N; i++ {
 				NewGroup(bench.count, bench.size, bench.typ, nil, nil)
 			}
+		})
+	}
+}
+
+// benchNotations lists the notations shared by the benchmark suites. Most
+// represent common tabletop play and cover each modifier branch: drop/keep,
+// sort, explode, and reroll. The 100d6 case scales the count.
+var benchNotations = []string{
+	"1d20",
+	"3d6",
+	"4d6kh3",
+	"8d6",
+	"100d6",
+	"4d6!",
+	"3d6r<2",
+	"4d6!s",
+}
+
+// seedSource replaces the package RNG with a deterministic one for the
+// duration of the benchmark so that runs are reproducible.
+func seedSource(tb testing.TB) {
+	tb.Helper()
+	prev := Source
+	Source = rand.New(rand.NewSource(1))
+	tb.Cleanup(func() { Source = prev })
+}
+
+// BenchmarkRollDiceGroup measures rolling a single parsed dice term. Parsing
+// happens once per case, so the benchmark isolates dice construction, rolling,
+// and modifier application. A new Group is built per iteration because
+// exploding dice extend their group in place.
+func BenchmarkRollDiceGroup(b *testing.B) {
+	b.ReportAllocs()
+	seedSource(b)
+	ctx := NewContextFromContext(context.Background())
+	for _, notation := range benchNotations {
+		root, err := ast.ParseString(notation, false)
+		if err != nil {
+			b.Fatalf("ParseString(%q) error = %v", notation, err)
+		}
+		if root.Expr == nil || root.Expr.L == nil || len(root.Expr.R) > 0 {
+			b.Fatalf("%q is not a single dice term", notation)
+		}
+		term := root.Expr.L
+		b.Run(notation, func(b *testing.B) {
+			b.ReportAllocs()
+			var group *Group
+			for i := 0; i < b.N; i++ {
+				group, err = rollDiceGroup(ctx, term.Dice, term.Modifiers, term.GroupModifier)
+				if err != nil {
+					b.Fatalf("rollDiceGroup(%q) error = %v", notation, err)
+				}
+			}
+			global = group
 		})
 	}
 }

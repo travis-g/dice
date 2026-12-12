@@ -144,6 +144,25 @@ func BenchmarkEvaluateExpressionDiceFunctions(b *testing.B) {
 	global = de
 }
 
+// BenchmarkEvaluateExpressionModifiers measures the full expression path,
+// including parsing and query substitution, for notations with modifiers that
+// appear in typical play.
+func BenchmarkEvaluateExpressionModifiers(b *testing.B) {
+	b.ReportAllocs()
+	seedSource(b)
+	ctx := makeTestContext()
+	var de *ExpressionResult
+	for _, notation := range benchNotations {
+		b.Run(notation, func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				de, _ = EvaluateExpression(ctx, notation)
+			}
+		})
+	}
+	global = de
+}
+
 func TestEvaluateExpressionDiceFunctions(t *testing.T) {
 	testCases := []struct {
 		expression string
