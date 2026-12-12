@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -59,57 +60,6 @@ type Roller interface {
 type Markdowner interface {
 	// Markdown returns a Markdown representation of the object.
 	Markdown() string
-}
-
-// A RollerProperties object is the set of properties (usually extracted from a
-// notation) that should be used to define a Die or group of like dice (a slice
-// of multiple Die).
-//
-// This may be best broken into two properties types, a RollerProperties and a
-// RollerGroupProperties.
-type RollerProperties struct {
-	Type   DieType `json:"type,omitempty" mapstructure:"type"`
-	Size   int     `json:"size,omitempty" mapstructure:"size"`
-	Result *Result `json:"result,omitempty" mapstructure:"result"`
-	Count  int     `json:"count,omitempty" mapstructure:"count"`
-
-	// Modifiers for the dice or parent set
-	DieModifiers   ModifierList `json:"die_modifiers,omitempty" mapstructure:"die_modifiers"`
-	GroupModifiers ModifierList `json:"group_modifiers,omitempty" mapstructure:"group_modifiers"`
-}
-
-// A RollerFactory is a function that takes a properties object and returns a
-// valid rollable die based off of the properties list. If there is an error
-// creating a die off of the properties list an error should be returned.
-type RollerFactory func(*RollerProperties, Roller) (Roller, error)
-
-// RollerFactoryMap is the package-wide mapping of die types and the function to
-// use to create a new die of that type. This map can be modified to create dice
-// using different functions or to implement new die types.
-var RollerFactoryMap = map[DieType]RollerFactory{
-	TypePolyhedron: NewDieWithParent,
-	TypeFudge:      NewDieWithParent,
-}
-
-// NewRollerWithParent creates a new Die to roll off of a supplied property set. The
-// property set is modified/linted to better suit defaults in the event a
-// properties list is reused.
-//
-// New dice created with this function are created by the per-DieType factories
-// declared within the package-level RollerFactoryMap.
-func NewRollerWithParent(props *RollerProperties, parent Roller) (Roller, error) {
-	// Retrieve the factory function out of the package-wide map and use it to
-	// create the new die.
-	f, ok := RollerFactoryMap[props.Type]
-	if !ok {
-		return nil, fmt.Errorf("no factory for type %s", props.Type)
-	}
-	return f(props, parent)
-}
-
-// NewRoller wraps NewRollerWithParent but a parent is not bound to the Roller.
-func NewRoller(props *RollerProperties) (Roller, error) {
-	return NewRollerWithParent(props, nil)
 }
 
 // A Group is a slice of rollables.
@@ -274,29 +224,33 @@ type RollerGroup struct {
 	parent    Roller
 }
 
-// NewRollerGroup creates a new dice group with the count provided by the
-// properties list. If a count of dice was not specified within the properties
-// list it will default to a count of 1 and tweak the provided properties object
-// accordingly.
-func NewRollerGroup(props *RollerProperties) (*RollerGroup, error) {
-	if props.Count == 0 {
+// NewRollerGroup creates a group of count dice of the given type and size,
+// applying copies of dieModifiers to each die and groupModifiers to the group.
+// A count of zero returns an empty group, and a negative count or size is an
+// error.
+func NewRollerGroup(count, size int, typ DieType, dieModifiers, groupModifiers ModifierList) (*RollerGroup, error) {
+	if count < 0 || size < 0 {
+		return nil, ErrImpossibleDie
+	}
+	if count == 0 {
 		return &RollerGroup{
-			Modifiers: props.GroupModifiers,
+			Modifiers: groupModifiers,
 		}, nil
 	}
-	dice := make([]Roller, props.Count)
+	dice := make([]Roller, count)
 
 	rg := &RollerGroup{
 		Group: dice,
 	}
 	for i := range dice {
-		die, err := NewRollerWithParent(props, rg)
+		die, err := NewDie(typ, size, slices.Clone(dieModifiers))
 		if err != nil {
 			return nil, err
 		}
+		die.SetParent(rg)
 		dice[i] = die
 	}
-	rg.Modifiers = props.GroupModifiers
+	rg.Modifiers = groupModifiers
 
 	return rg, nil
 }

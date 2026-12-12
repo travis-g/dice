@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -536,7 +537,7 @@ func (m *ExplodeModifier) Apply(ctx context.Context, r Roller) error {
 	parent := die.Parent()
 	group, ok := parent.(*Group)
 	if !ok {
-		// dice created through NewRollerGroup have their RollerGroup as a
+		// dice created by the package have their RollerGroup as a
 		// parent, so use its embedded Group
 		rg, ok := parent.(*RollerGroup)
 		if !ok {
@@ -551,7 +552,7 @@ func (m *ExplodeModifier) Apply(ctx context.Context, r Roller) error {
 		group.Add(&Die{
 			Type:      die.Type,
 			Size:      die.Size,
-			Modifiers: die.Modifiers, // FIXME: these need to be a copy
+			Modifiers: slices.Clone(die.Modifiers),
 			parent:    group,
 		})
 	}

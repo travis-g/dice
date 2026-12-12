@@ -9,25 +9,16 @@ import (
 
 // ExampleDie shows how to construct a polyhedron die and a Fudge die.
 func ExampleDie() {
-	die := &dice.Die{
-		Size: 20,
-	}
-	fateDie := &dice.Die{
-		Type: dice.TypeFudge,
-		Size: 1,
-	}
+	die, _ := dice.NewDie(dice.TypePolyhedron, 20, nil)
+	fateDie, _ := dice.NewDie(dice.TypeFudge, 0, nil)
 	fmt.Println(die, fateDie)
 	// Output: d20 dF
 }
 
-// ExampleNewRoller creates a die through NewRoller and rolls it.
-func ExampleNewRoller() {
-	roll, _ := dice.NewRoller(&dice.RollerProperties{
-		Type: dice.TypePolyhedron,
-		Size: 6,
-	})
-	die := roll.(*dice.Die)
+// ExampleDie_FullRoll rolls a one-sided die and prints its total.
+func ExampleDie_FullRoll() {
+	die, _ := dice.NewDie(dice.TypePolyhedron, 1, nil)
+	_ = die.FullRoll(context.TODO())
 	fmt.Println(die)
-	_ = roll.FullRoll(context.TODO())
-	fmt.Println(die)
+	// Output: 1
 }

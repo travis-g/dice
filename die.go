@@ -47,43 +47,29 @@ type Die struct {
 	parent Roller
 }
 
-// NewDie creates a new die off of a properties list. It will tweak the
-// properties list to better suit reuse.
-func NewDie(props *RollerProperties) (Roller, error) {
-	return NewDieWithParent(props, nil)
-}
+// NewDie creates a new, unrolled die of the given type and size with the
+// supplied modifiers. A negative size is an error, a fudge die with a size of
+// zero defaults to a size of one, and unknown die types are rejected.
+func NewDie(typ DieType, size int, modifiers ModifierList) (*Die, error) {
+	switch typ {
+	case TypePolyhedron, TypeFudge:
+	default:
+		return nil, fmt.Errorf("unsupported die type %q", typ)
+	}
 
-// MustNewDie creates a new die off of a properties list. It will tweak the
-// properties list to better suit reuse. Panics on a non-nil error.
-// DEPRECATED: use Must helper instead.
-func MustNewDie(props *RollerProperties) Roller {
-	return Must(NewDie(props))
-}
-
-// NewDieWithParent creates a new die off of a properties list. It will tweak the
-// properties list to better suit reuse.
-func NewDieWithParent(props *RollerProperties, parent Roller) (Roller, error) {
-	if props.Size < 0 {
+	if size < 0 {
 		return nil, ErrImpossibleDie
 	}
 
-	// If the property set was for a default fudge die set, set a default size
-	// of 1.
-	if props.Type == TypeFudge && props.Size == 0 {
-		props.Size = 1
+	if typ == TypeFudge && size == 0 {
+		size = 1
 	}
 
-	die := &Die{
-		Type:      props.Type,
-		Size:      props.Size,
-		Result:    props.Result,
-		Modifiers: props.DieModifiers,
-	}
-
-	if parent != nil {
-		die.SetParent(parent)
-	}
-	return die, nil
+	return &Die{
+		Type:      typ,
+		Size:      size,
+		Modifiers: modifiers,
+	}, nil
 }
 
 // Roll rolls a die based on the die's size and type and calculates a value.

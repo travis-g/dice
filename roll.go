@@ -51,16 +51,34 @@ func RollNotation(ctx context.Context, notation string) (*RollerGroup, error) {
 // rollDiceGroup converts an AST dice term and its modifiers into a RollerGroup
 // and fully rolls it.
 func rollDiceGroup(ctx context.Context, d *ast.Dice, modifiers []*ast.Modifier, groupModifiers []*ast.GroupModifier) (*RollerGroup, error) {
-	props, err := newRollerProperties(d, modifiers, groupModifiers)
+	if d == nil {
+		return nil, ast.ErrInvalidStructField
+	}
+	typ := TypePolyhedron
+	size := 0
+	if d.Fudge {
+		typ = TypeFudge
+		size = 1
+	} else if d.Size != nil {
+		size = *d.Size
+	}
+	count := 0
+	if d.Count != nil {
+		count = *d.Count
+	}
+	dieModifiers, groupLevelModifiers, err := newModifiers(modifiers)
 	if err != nil {
 		return nil, err
 	}
+	// Group modifiers (comparisons against the group total, such as f<19) are
+	// not yet implemented by this package and are ignored.
+	_ = groupModifiers
 	// Reject dice sets whose count alone would exceed the context's maximum
 	// number of rolls before any dice are allocated.
-	if max, _ := CtxMaxRolls(ctx); uint64(props.Count) > max {
+	if max, _ := CtxMaxRolls(ctx); uint64(count) > max {
 		return nil, ErrMaxRolls
 	}
-	group, err := NewRollerGroup(props)
+	group, err := NewRollerGroup(count, size, typ, dieModifiers, groupLevelModifiers)
 	if err != nil {
 		return nil, err
 	}
@@ -70,41 +88,24 @@ func rollDiceGroup(ctx context.Context, d *ast.Dice, modifiers []*ast.Modifier, 
 	return group, nil
 }
 
-// newRollerProperties converts an AST dice term into the RollerProperties
-// required by [NewRollerGroup].
-func newRollerProperties(d *ast.Dice, modifiers []*ast.Modifier, groupModifiers []*ast.GroupModifier) (*RollerProperties, error) {
-	if d == nil {
-		return nil, ast.ErrInvalidStructField
-	}
-	props := &RollerProperties{
-		DieModifiers:   ModifierList{},
-		GroupModifiers: ModifierList{},
-	}
-	if d.Fudge {
-		props.Type = TypeFudge
-		props.Size = 1
-	} else if d.Size != nil {
-		props.Size = *d.Size
-	}
-	if d.Count != nil {
-		props.Count = *d.Count
-	}
+// newModifiers converts AST modifiers into dice modifiers and splits them into
+// die modifiers and group modifiers.
+func newModifiers(modifiers []*ast.Modifier) (dieModifiers, groupModifiers ModifierList, err error) {
+	dieModifiers = ModifierList{}
+	groupModifiers = ModifierList{}
 	for _, m := range modifiers {
 		mod, err := newModifier(m)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		switch mod.(type) {
 		case *DropKeepModifier, *SortModifier:
-			props.GroupModifiers = append(props.GroupModifiers, mod)
+			groupModifiers = append(groupModifiers, mod)
 		default:
-			props.DieModifiers = append(props.DieModifiers, mod)
+			dieModifiers = append(dieModifiers, mod)
 		}
 	}
-	// Group modifiers (comparisons against the group total, such as f<19) are
-	// not yet implemented by this package and are ignored.
-	_ = groupModifiers
-	return props, nil
+	return dieModifiers, groupModifiers, nil
 }
 
 // newModifier converts an AST modifier into a Modifier of this package.

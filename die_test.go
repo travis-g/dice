@@ -16,22 +16,14 @@ func TestDie_Roll(t *testing.T) {
 		wantErr bool
 	}{
 		{
-			name: "0-sided",
-			d: Must(NewDie(&RollerProperties{
-				Type:  TypePolyhedron,
-				Size:  0,
-				Count: 1,
-			})).(*Die),
+			name:    "0-sided",
+			d:       Must(NewDie(TypePolyhedron, 0, nil)),
 			result:  ptr(0),
 			wantErr: false,
 		},
 		{
-			name: "1-sided",
-			d: Must(NewDie(&RollerProperties{
-				Type:  TypePolyhedron,
-				Size:  1,
-				Count: 1,
-			})).(*Die),
+			name:    "1-sided",
+			d:       Must(NewDie(TypePolyhedron, 1, nil)),
 			result:  ptr(1),
 			wantErr: false,
 		},
@@ -39,7 +31,17 @@ func TestDie_Roll(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if err := tt.d.Roll(context.TODO()); (err != nil) != tt.wantErr {
-				t.Errorf("Die.Roll() error = %v, wantErr %v", err, tt.wantErr)
+				t.Fatalf("Die.Roll() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if tt.result == nil {
+				return
+			}
+			total, err := tt.d.Total(context.TODO())
+			if err != nil {
+				t.Fatalf("Die.Total() error = %v", err)
+			}
+			if want := float64(*tt.result); total != want {
+				t.Errorf("Die.Roll() total = %v, want %v", total, want)
 			}
 		})
 	}

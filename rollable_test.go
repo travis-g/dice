@@ -2,6 +2,7 @@ package dice
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"testing"
@@ -24,26 +25,16 @@ func newFloat(f float64) *float64 {
 
 var groupProperties = []struct {
 	name  string
-	props RollerProperties
-}{{"3d6",
-	RollerProperties{
-		Type:  TypePolyhedron,
-		Size:  6,
-		Count: 3,
-	},
-}, {"3dF",
-	RollerProperties{
-		Type:  TypeFudge,
-		Count: 3,
-	},
-},
-}
+	count int
+	size  int
+	typ   DieType
+}{{"3d6", 3, 6, TypePolyhedron}, {"3dF", 3, 0, TypeFudge}}
 
-func BenchmarkNewRollerGroup(b *testing.B) {
+func BenchmarkRollerGroup(b *testing.B) {
 	for _, bench := range groupProperties {
 		b.Run(fmt.Sprintf("%s", bench.name), func(b *testing.B) {
 			for i := 0; i < b.N; i++ {
-				NewRollerGroup(&bench.props)
+				NewRollerGroup(bench.count, bench.size, bench.typ, nil, nil)
 			}
 		})
 	}
@@ -191,6 +182,46 @@ func TestGroup_String(t *testing.T) {
 	}
 }
 
+func TestNewRollerGroup(t *testing.T) {
+	tests := []struct {
+		name    string
+		count   int
+		size    int
+		typ     DieType
+		wantErr bool
+		wantIs  error
+	}{
+		{name: "negative size", count: 4, size: -1, typ: TypePolyhedron, wantErr: true, wantIs: ErrImpossibleDie},
+		{name: "zero count negative size", count: 0, size: -1, typ: TypePolyhedron, wantErr: true, wantIs: ErrImpossibleDie},
+		{name: "negative count", count: -1, size: 6, typ: TypePolyhedron, wantErr: true, wantIs: ErrImpossibleDie},
+		{name: "unsupported type", count: 1, size: 6, typ: TypeUnknown, wantErr: true},
+		{name: "zero count", count: 0, size: 0, typ: TypePolyhedron},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := NewRollerGroup(tt.count, tt.size, tt.typ, nil, nil)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("NewRollerGroup() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if tt.wantIs != nil && !errors.Is(err, tt.wantIs) {
+				t.Errorf("NewRollerGroup() error = %v, wantIs %v", err, tt.wantIs)
+			}
+		})
+	}
+}
+
+func TestNewRollerGroup_CopiesModifiers(t *testing.T) {
+	rg, err := NewRollerGroup(2, 6, TypePolyhedron, ModifierList{&DropKeepModifier{}}, nil)
+	if err != nil {
+		t.Fatalf("NewRollerGroup() error = %v", err)
+	}
+	first := rg.Group[0].(*Die)
+	second := rg.Group[1].(*Die)
+	if &first.Modifiers[0] == &second.Modifiers[0] {
+		t.Error("dice in a group share a modifier backing array")
+	}
+}
+
 func TestRollerGroup_FullRoll(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -198,48 +229,27 @@ func TestRollerGroup_FullRoll(t *testing.T) {
 		wantTotal *float64
 		wantErr   bool
 	}{
-		// {
-		// 	name: "negative-sided",
-		// 	d: Must(NewRollerGroup(&RollerProperties{
-		// 		Count: 4,
-		// 		Size:  -1,
-		// 	})),
-		// 	wantTotal: nil,
-		// 	wantErr:   true,
-		// },
 		{
-			name: "zero-sided",
-			d: Must(NewRollerGroup(&RollerProperties{
-				Count: 4,
-				Size:  0,
-			})),
+			name:      "zero-sided",
+			d:         Must(NewRollerGroup(4, 0, TypePolyhedron, nil, nil)),
 			wantTotal: ptr(0.0),
 			wantErr:   false,
 		},
 		{
-			name: "one-sided",
-			d: Must(NewRollerGroup(&RollerProperties{
-				Count: 4,
-				Size:  1,
-			})),
+			name:      "one-sided",
+			d:         Must(NewRollerGroup(4, 1, TypePolyhedron, nil, nil)),
 			wantTotal: ptr(4.0),
 			wantErr:   false,
 		},
 		{
-			name: "basic",
-			d: Must(NewRollerGroup(&RollerProperties{
-				Count: 4,
-				Size:  6,
-			})),
+			name:      "basic",
+			d:         Must(NewRollerGroup(4, 6, TypePolyhedron, nil, nil)),
 			wantTotal: nil,
 			wantErr:   false,
 		},
 		{
-			name: "set dice",
-			d: Must(NewRollerGroup(&RollerProperties{
-				Count: 2,
-				Size:  1,
-			})),
+			name:      "set dice",
+			d:         Must(NewRollerGroup(2, 1, TypePolyhedron, nil, nil)),
 			wantTotal: ptr(2.0),
 			wantErr:   false,
 		},
