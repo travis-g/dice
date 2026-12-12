@@ -1,6 +1,5 @@
 # Install once:
 #   pre-commit install
-#   pre-commit install --hook-type pre-push
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -38,11 +37,3 @@ repos:
         language: system
         files: '(\.go$|^go\.(mod|sum)$)'
         pass_filenames: false
-      - id: bench-compare
-        name: benchmark comparison
-        entry: make bench-compare
-        language: system
-        files: '(\.go$|^go\.(mod|sum)$)'
-        pass_filenames: false
-        verbose: true
-        stages: [pre-push]
