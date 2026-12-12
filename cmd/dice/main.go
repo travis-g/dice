@@ -105,11 +105,11 @@ func (o options) arg(i int) string {
 }
 
 // names returns the command name and its alias, if it has one.
-func (c command) names() string {
-	if c.alias == "" {
-		return c.name
+func (cmd command) names() string {
+	if cmd.alias == "" {
+		return cmd.name
 	}
-	return c.name + ", " + c.alias
+	return cmd.name + ", " + cmd.alias
 }
 
 func main() {
