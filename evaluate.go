@@ -22,7 +22,7 @@ type ExpressionResult struct {
 	Result float64 `json:"result"`
 
 	// Dice is the list of dice groups rolled as part of the expression.
-	Dice []*RollerGroup `json:"dice,omitempty"`
+	Dice []*Group `json:"dice,omitempty"`
 
 	// Trace is the full dice-aware evaluation tree of the expression,
 	// preserving each step of the evaluation in order of operations.
@@ -38,7 +38,7 @@ type EvaluationTrace struct {
 	AST *ast.EvaluationTrace `json:"ast,omitempty"`
 
 	// Dice is the list of dice groups rolled as part of the expression.
-	Dice []*RollerGroup `json:"dice,omitempty"`
+	Dice []*Group `json:"dice,omitempty"`
 
 	// Rolled is the expression with dice terms replaced by their rolled
 	// groups.

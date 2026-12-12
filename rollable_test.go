@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-var _ Roller = (*RollerGroup)(nil)
-
 var _ Roller = (*Group)(nil)
 
 // ensure a Group can be sorted.
@@ -30,11 +28,11 @@ var groupProperties = []struct {
 	typ   DieType
 }{{"3d6", 3, 6, TypePolyhedron}, {"3dF", 3, 0, TypeFudge}}
 
-func BenchmarkRollerGroup(b *testing.B) {
+func BenchmarkGroup(b *testing.B) {
 	for _, bench := range groupProperties {
 		b.Run(fmt.Sprintf("%s", bench.name), func(b *testing.B) {
 			for i := 0; i < b.N; i++ {
-				NewRollerGroup(bench.count, bench.size, bench.typ, nil, nil)
+				NewGroup(bench.count, bench.size, bench.typ, nil, nil)
 			}
 		})
 	}
@@ -48,39 +46,39 @@ func TestGroup_Total(t *testing.T) {
 	}{
 		{
 			name: "basic",
-			g: Group{
+			g: Group{Dice: []Roller{
 				&Die{Result: &Result{Value: 2.0}},
 				&Die{Result: &Result{Value: 3.0}},
 				&Die{Result: &Result{Value: 4.0}},
-			},
+			}},
 			want: 9,
 		},
 		{
 			name: "nested",
-			g: Group{
+			g: Group{Dice: []Roller{
 				&Die{Result: &Result{Value: 2.0}},
-				&Group{
+				&Group{Dice: []Roller{
 					&Die{Result: &Result{Value: 3.0}},
-				},
+				}},
 				&Die{Result: &Result{Value: 4.0}},
-			},
+			}},
 			want: 9,
 		},
 		{
 			name: "dropped",
-			g: Group{
+			g: Group{Dice: []Roller{
 				&Die{Result: &Result{Value: 2.0, Dropped: true}},
 				&Die{Result: &Result{Value: 4.0}},
-			},
+			}},
 			want: 4,
 		},
 		{
 			name: "mixed",
-			g: Group{
+			g: Group{Dice: []Roller{
 				&Die{Result: &Result{Value: 2.0, Dropped: true}},
 				&Die{Result: &Result{Value: 1}},
 				&Die{Type: TypeFudge, Result: &Result{Value: -1}},
-			},
+			}},
 			want: 0,
 		},
 	}
@@ -105,28 +103,28 @@ func TestGroup_Expression(t *testing.T) {
 	}{
 		{
 			name: "basic",
-			g: Group{
+			g: Group{Dice: []Roller{
 				&Die{Result: &Result{Value: 2}},
 				&Die{Result: &Result{Value: 3}},
 				&Die{Result: &Result{Value: 4}},
-			},
+			}},
 			want: "[2, 3, 4]",
 		},
 		{
 			name: "unrolled",
-			g: Group{
+			g: Group{Dice: []Roller{
 				&Die{Size: 3},
 				&Die{Result: &Result{Value: 3, Dropped: false}},
 				&Die{Result: &Result{Value: 4, Dropped: false}},
-			},
+			}},
 			want: "[d3, 3, 4]",
 		},
 		{
 			name: "dropped omitted",
-			g: Group{
+			g: Group{Dice: []Roller{
 				&Die{Result: &Result{Value: 2, Dropped: true}},
 				&Die{Result: &Result{Value: 4}},
-			},
+			}},
 			want: "[4]",
 		},
 		{
@@ -152,19 +150,19 @@ func TestGroup_String(t *testing.T) {
 	}{
 		{
 			name: "basic",
-			g: Group{
+			g: Group{Dice: []Roller{
 				&Die{Result: &Result{Value: 2}},
 				&Die{Result: &Result{Value: 3}},
 				&Die{Result: &Result{Value: 4}},
-			},
+			}},
 			want: "[2, 3, 4] => 9",
 		},
 		{
 			name: "dropped omitted",
-			g: Group{
+			g: Group{Dice: []Roller{
 				&Die{Result: &Result{Value: 2, Dropped: true}},
 				&Die{Result: &Result{Value: 4}},
-			},
+			}},
 			want: "[4] => 4",
 		},
 		{
@@ -182,7 +180,7 @@ func TestGroup_String(t *testing.T) {
 	}
 }
 
-func TestNewRollerGroup(t *testing.T) {
+func TestNewGroup(t *testing.T) {
 	tests := []struct {
 		name    string
 		count   int
@@ -199,57 +197,57 @@ func TestNewRollerGroup(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := NewRollerGroup(tt.count, tt.size, tt.typ, nil, nil)
+			_, err := NewGroup(tt.count, tt.size, tt.typ, nil, nil)
 			if (err != nil) != tt.wantErr {
-				t.Fatalf("NewRollerGroup() error = %v, wantErr %v", err, tt.wantErr)
+				t.Fatalf("NewGroup() error = %v, wantErr %v", err, tt.wantErr)
 			}
 			if tt.wantIs != nil && !errors.Is(err, tt.wantIs) {
-				t.Errorf("NewRollerGroup() error = %v, wantIs %v", err, tt.wantIs)
+				t.Errorf("NewGroup() error = %v, wantIs %v", err, tt.wantIs)
 			}
 		})
 	}
 }
 
-func TestNewRollerGroup_CopiesModifiers(t *testing.T) {
-	rg, err := NewRollerGroup(2, 6, TypePolyhedron, ModifierList{&DropKeepModifier{}}, nil)
+func TestNewGroup_CopiesModifiers(t *testing.T) {
+	g, err := NewGroup(2, 6, TypePolyhedron, ModifierList{&DropKeepModifier{}}, nil)
 	if err != nil {
-		t.Fatalf("NewRollerGroup() error = %v", err)
+		t.Fatalf("NewGroup() error = %v", err)
 	}
-	first := rg.Group[0].(*Die)
-	second := rg.Group[1].(*Die)
+	first := g.Dice[0].(*Die)
+	second := g.Dice[1].(*Die)
 	if &first.Modifiers[0] == &second.Modifiers[0] {
 		t.Error("dice in a group share a modifier backing array")
 	}
 }
 
-func TestRollerGroup_FullRoll(t *testing.T) {
+func TestGroup_FullRoll(t *testing.T) {
 	tests := []struct {
 		name      string
-		d         *RollerGroup
+		d         *Group
 		wantTotal *float64
 		wantErr   bool
 	}{
 		{
 			name:      "zero-sided",
-			d:         Must(NewRollerGroup(4, 0, TypePolyhedron, nil, nil)),
+			d:         Must(NewGroup(4, 0, TypePolyhedron, nil, nil)),
 			wantTotal: ptr(0.0),
 			wantErr:   false,
 		},
 		{
 			name:      "one-sided",
-			d:         Must(NewRollerGroup(4, 1, TypePolyhedron, nil, nil)),
+			d:         Must(NewGroup(4, 1, TypePolyhedron, nil, nil)),
 			wantTotal: ptr(4.0),
 			wantErr:   false,
 		},
 		{
 			name:      "basic",
-			d:         Must(NewRollerGroup(4, 6, TypePolyhedron, nil, nil)),
+			d:         Must(NewGroup(4, 6, TypePolyhedron, nil, nil)),
 			wantTotal: nil,
 			wantErr:   false,
 		},
 		{
 			name:      "set dice",
-			d:         Must(NewRollerGroup(2, 1, TypePolyhedron, nil, nil)),
+			d:         Must(NewGroup(2, 1, TypePolyhedron, nil, nil)),
 			wantTotal: ptr(2.0),
 			wantErr:   false,
 		},
@@ -257,13 +255,25 @@ func TestRollerGroup_FullRoll(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if err := tt.d.FullRoll(context.Background()); (err != nil) != tt.wantErr {
-				t.Errorf("RollerGroup.FullRoll() error = %v, wantErr %v", err, tt.wantErr)
+				t.Errorf("Group.FullRoll() error = %v, wantErr %v", err, tt.wantErr)
 			}
-			t.Logf("rolls = %v", tt.d.Group)
+			t.Logf("rolls = %v", tt.d.Dice)
 			total, _ := tt.d.Total(context.Background())
 			if tt.wantTotal != nil && total != *tt.wantTotal {
-				t.Errorf("RollerGroup.FullRoll() total = %v, wantTotal %v", total, *tt.wantTotal)
+				t.Errorf("Group.FullRoll() total = %v, wantTotal %v", total, *tt.wantTotal)
 			}
 		})
+	}
+}
+
+func TestGroup_FullRollAppliesModifiers(t *testing.T) {
+	g := Must(NewGroup(2, 1, TypePolyhedron, nil, ModifierList{
+		&DropKeepModifier{Method: DropKeepMethodDropLowest, Num: 1},
+	}))
+	if err := g.FullRoll(context.Background()); err != nil {
+		t.Fatalf("Group.FullRoll() error = %v", err)
+	}
+	if total, _ := g.Total(context.Background()); total != 1 {
+		t.Errorf("Group.FullRoll() total = %v, want 1", total)
 	}
 }

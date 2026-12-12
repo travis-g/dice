@@ -11,7 +11,7 @@ import (
 // diceRoller rolls dice terms for the ast package and records each rolled
 // group.
 type diceRoller struct {
-	groups []*RollerGroup
+	groups []*Group
 }
 
 var _ ast.Roller = (*diceRoller)(nil)
@@ -32,7 +32,7 @@ func (e *diceRoller) Roll(ctx context.Context, d *ast.Dice, modifiers []*ast.Mod
 
 // RollNotation parses a single dice notation term, such as "4d6kh3", and rolls
 // it, returning the resulting group.
-func RollNotation(ctx context.Context, notation string) (*RollerGroup, error) {
+func RollNotation(ctx context.Context, notation string) (*Group, error) {
 	root, err := ast.ParseString(notation, false)
 	if err != nil {
 		return nil, err
@@ -48,9 +48,9 @@ func RollNotation(ctx context.Context, notation string) (*RollerGroup, error) {
 	return rollDiceGroup(ctx, term.Dice, term.Modifiers, term.GroupModifier)
 }
 
-// rollDiceGroup converts an AST dice term and its modifiers into a RollerGroup
-// and fully rolls it.
-func rollDiceGroup(ctx context.Context, d *ast.Dice, modifiers []*ast.Modifier, groupModifiers []*ast.GroupModifier) (*RollerGroup, error) {
+// rollDiceGroup converts an AST dice term and its modifiers into a Group and
+// fully rolls it.
+func rollDiceGroup(ctx context.Context, d *ast.Dice, modifiers []*ast.Modifier, groupModifiers []*ast.GroupModifier) (*Group, error) {
 	if d == nil {
 		return nil, ast.ErrInvalidStructField
 	}
@@ -78,7 +78,7 @@ func rollDiceGroup(ctx context.Context, d *ast.Dice, modifiers []*ast.Modifier, 
 	if max, _ := CtxMaxRolls(ctx); uint64(count) > max {
 		return nil, ErrMaxRolls
 	}
-	group, err := NewRollerGroup(count, size, typ, dieModifiers, groupLevelModifiers)
+	group, err := NewGroup(count, size, typ, dieModifiers, groupLevelModifiers)
 	if err != nil {
 		return nil, err
 	}

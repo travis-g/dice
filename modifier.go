@@ -324,7 +324,7 @@ func (dk *DropKeepModifier) String() string {
 // Apply executes a DropKeepModifier against a Roller. If the Roller is not a
 // Group an error is returned.
 func (dk *DropKeepModifier) Apply(ctx context.Context, r Roller) error {
-	group, ok := r.(*RollerGroup)
+	group, ok := r.(*Group)
 	if !ok {
 		return ErrNotDiceGroup
 	}
@@ -479,16 +479,16 @@ func (s *SortModifier) String() string {
 
 // Apply applies a sort to a Roller.
 func (s *SortModifier) Apply(ctx context.Context, r Roller) error {
-	group, ok := r.(*RollerGroup)
+	group, ok := r.(*Group)
 	if !ok {
 		return ErrNotDiceGroup
 	}
 
 	switch s.Direction {
 	case SortDirectionAscending:
-		sort.Sort(group.Group)
+		sort.Sort(group)
 	case SortDirectionDescending:
-		sort.Sort(sort.Reverse(group.Group))
+		sort.Sort(sort.Reverse(group))
 	}
 	return nil
 }
@@ -534,26 +534,15 @@ func (m *ExplodeModifier) Apply(ctx context.Context, r Roller) error {
 		return errors.New("roller not a die")
 	}
 
-	parent := die.Parent()
-	group, ok := parent.(*Group)
+	group, ok := die.Parent().(*Group)
 	if !ok {
-		// dice created by the package have their RollerGroup as a
-		// parent, so use its embedded Group
-		rg, ok := parent.(*RollerGroup)
-		if !ok {
-			return errors.New("parent is not a Group")
-		}
-		group = &rg.Group
-	}
-	if group == nil {
-		return errors.New("parent is nil")
+		return errors.New("parent is not a Group")
 	}
 	if ok, err := m.Valid(ctx, r); err == nil && ok {
 		group.Add(&Die{
 			Type:      die.Type,
 			Size:      die.Size,
 			Modifiers: slices.Clone(die.Modifiers),
-			parent:    group,
 		})
 	}
 

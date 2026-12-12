@@ -62,13 +62,22 @@ type Markdowner interface {
 	Markdown() string
 }
 
-// A Group is a slice of rollables.
-type Group []Roller
+// A Group is a set of Rollers that are rolled together. Modifiers at this level
+// apply to the group as a whole, such as drop/keep and sort modifiers.
+type Group struct {
+	// Dice are the Rollers that belong to the group.
+	Dice []Roller `json:"dice" mapstructure:"dice"`
+
+	// Modifiers apply to the group as a whole.
+	Modifiers ModifierList `json:"modifiers,omitempty" mapstructure:"modifiers"`
+
+	parent Roller
+}
 
 // Total implements the Total method and sums a dice group's totals, excluding
 // values of dropped dice.
-func (g Group) Total(ctx context.Context) (total float64, err error) {
-	for _, dice := range g {
+func (g *Group) Total(ctx context.Context) (total float64, err error) {
+	for _, dice := range g.Dice {
 		result, err := dice.Total(ctx)
 		if err != nil {
 			return total, err
@@ -80,36 +89,35 @@ func (g Group) Total(ctx context.Context) (total float64, err error) {
 
 // Value returns the total value of a Group for sorting purposes. It should
 // return the Group's Total still.
-func (g Group) Value(ctx context.Context) (float64, error) {
+func (g *Group) Value(ctx context.Context) (float64, error) {
 	return g.Total(ctx)
 }
 
 // String returns the group's kept dice as an array, followed by the group's
 // total.
-func (g Group) String() string {
+func (g *Group) String() string {
 	t, _ := g.Total(context.TODO())
 	return fmt.Sprintf("%s => %.0f", g.Expression(), t)
 }
 
 // Drop is (presently) a noop on the group.
-func (g Group) Drop(_ context.Context, _ bool) {
+func (g *Group) Drop(_ context.Context, _ bool) {
 	// noop
 }
 
 // IsDropped returns whether the Group is dropped. It always returns false.
-func (g Group) IsDropped(_ context.Context) bool {
+func (g *Group) IsDropped(_ context.Context) bool {
 	return false
 }
 
-// Copy returns a copy of the dice within the group
-func (g Group) Copy() []Roller {
-	self := make([]Roller, len(g))
-	copy(self, g)
-	return self
+// Copy returns a copy of the dice within the group.
+func (g *Group) Copy() []Roller {
+	return slices.Clone(g.Dice)
 }
 
 // FullRoll implements the Roller interface's FullRoll method by rolling each
-// object/Roller within the group. This method is not thread safe.
+// Roller within the group and then applying the group's modifiers. This method
+// is not thread safe.
 func (g *Group) FullRoll(ctx context.Context) (err error) {
 	// ensure the context has a roll counter and maximum rolls, if not present
 	ctx = NewContextFromContext(ctx)
@@ -117,19 +125,19 @@ func (g *Group) FullRoll(ctx context.Context) (err error) {
 	// as Groups can extend if exploded, iterate by index until the end is
 	// found. This is not thread safe.
 	i := 0
-	for i < len(*g) {
-		err = (*g)[i].FullRoll(ctx)
+	for i < len(g.Dice) {
+		err = g.Dice[i].FullRoll(ctx)
 		if err != nil {
-			break
+			return err
 		}
 		i++
 	}
-	return err
+	return g.applyModifiers(ctx)
 }
 
 // Roll rolls each of the dice in the group without applying their modifiers.
-func (g Group) Roll(ctx context.Context) (err error) {
-	for _, dice := range g {
+func (g *Group) Roll(ctx context.Context) (err error) {
+	for _, dice := range g.Dice {
 		err = dice.Roll(ctx)
 		if err != nil {
 			break
@@ -138,26 +146,37 @@ func (g Group) Roll(ctx context.Context) (err error) {
 	return err
 }
 
-// Reroll implements the Reroll method by rerolling each object in the group.
-func (g Group) Reroll(ctx context.Context) (err error) {
-	for _, dice := range g {
+// Reroll implements the Reroll method by rerolling each Roller in the group and
+// then applying the group's modifiers.
+func (g *Group) Reroll(ctx context.Context) (err error) {
+	for _, dice := range g.Dice {
 		err = dice.Reroll(ctx)
 		if err != nil {
-			break
+			return err
 		}
 	}
-	return err
+	return g.applyModifiers(ctx)
+}
+
+// applyModifiers applies the group-level modifiers to the Group.
+func (g *Group) applyModifiers(ctx context.Context) error {
+	for _, mod := range g.Modifiers {
+		if err := mod.Apply(ctx, g); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Expression returns an array representation of the group's dice. Dice in the
 // group that are unrolled are replaced with their roll notations and dropped
 // dice results are omitted.
-func (g Group) Expression() string {
+func (g *Group) Expression() string {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	dice := make([]string, 0, len(g))
-	for _, die := range g {
+	dice := make([]string, 0, len(g.Dice))
+	for _, die := range g.Dice {
 		if !die.IsDropped(ctx) {
 			dice = append(dice, die.String())
 		}
@@ -165,143 +184,81 @@ func (g Group) Expression() string {
 	return "[" + strings.Join(dice, ", ") + "]"
 }
 
-// Parent returns the parent object of the Group, which should be nil.
-func (g Group) Parent() Roller {
-	return nil
+// Parent returns the parent of the Group, or nil.
+func (g *Group) Parent() Roller {
+	return g.parent
 }
 
-// Parent returns the parent object of the Group, which should be nil.
-func (g Group) SetParent(Roller) {
-	panic("impossible action")
+// SetParent sets the parent of the Group.
+func (g *Group) SetParent(r Roller) {
+	g.parent = r
 }
 
+// Add associates a Roller with the Group and sets the Group as its parent.
 func (g *Group) Add(r Roller) {
-	*g = append(*g, r)
+	r.SetParent(g)
+	g.Dice = append(g.Dice, r)
 }
 
-func (g Group) ToGraphviz() string {
-	if len(g) == 0 {
-		return ""
-	}
-
+// ToGraphviz returns a valid DOT/Graphviz grammar for the Group.
+func (g *Group) ToGraphviz() string {
 	var b bytes.Buffer
-	write := fmt.Fprintf
-	for _, die := range g {
-		write(&b, "%s", die.ToGraphviz())
-		write(&b, "\"%p\" -> \"%p\";\n", g, die)
+	fmt.Fprintf(&b, "\"%p\" [label=\"%T\"];\n", g, g)
+	for _, die := range g.Dice {
+		fmt.Fprintf(&b, "%s", die.ToGraphviz())
+		fmt.Fprintf(&b, "\"%p\" -> \"%p\";\n", g, die)
+	}
+	if g.Parent() != nil {
+		fmt.Fprintf(&b, "\"%p\" -> \"%p\" [dir=back style=dashed color=red];\n", g.Parent(), g)
 	}
 	return b.String()
 }
 
 // Len returns the number of elements in a Group.
-func (g Group) Len() int {
-	return len(g)
+func (g *Group) Len() int {
+	return len(g.Dice)
 }
 
 // Less determines the sort order of Rollers in a Group.
-func (g Group) Less(i, j int) bool {
+func (g *Group) Less(i, j int) bool {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	// if i's face value is less than j's, sort j after
-	iv, _ := g[i].Value(ctx)
-	jv, _ := g[j].Value(ctx)
+	iv, _ := g.Dice[i].Value(ctx)
+	jv, _ := g.Dice[j].Value(ctx)
 	return iv < jv
 }
 
 // Swap swaps the positions of two Rollers in a Group. This method is not thread
 // safe.
-func (g Group) Swap(i, j int) {
-	g[i], g[j] = g[j], g[i]
+func (g *Group) Swap(i, j int) {
+	g.Dice[i], g.Dice[j] = g.Dice[j], g.Dice[i]
 }
 
-// RollerGroup is a wrapper around a Group that implements Roller. The Modifiers
-// supplied at this level should be group-level modifiers, like drop/keep
-// modifiers.
-type RollerGroup struct {
-	Group     `json:"group" mapstructure:"group"`
-	Modifiers ModifierList `json:"modifiers,omitempty" mapstructure:"modifiers"`
-	parent    Roller
-}
-
-// NewRollerGroup creates a group of count dice of the given type and size,
-// applying copies of dieModifiers to each die and groupModifiers to the group.
-// A count of zero returns an empty group, and a negative count or size is an
-// error.
-func NewRollerGroup(count, size int, typ DieType, dieModifiers, groupModifiers ModifierList) (*RollerGroup, error) {
+// NewGroup creates a group of count dice of the given type and size, applying
+// copies of dieModifiers to each die and groupModifiers to the group. A count
+// of zero returns an empty group, and a negative count or size is an error.
+func NewGroup(count, size int, typ DieType, dieModifiers, groupModifiers ModifierList) (*Group, error) {
 	if count < 0 || size < 0 {
 		return nil, ErrImpossibleDie
 	}
+	g := &Group{
+		Modifiers: groupModifiers,
+	}
 	if count == 0 {
-		return &RollerGroup{
-			Modifiers: groupModifiers,
-		}, nil
+		return g, nil
 	}
-	dice := make([]Roller, count)
-
-	rg := &RollerGroup{
-		Group: dice,
-	}
-	for i := range dice {
+	g.Dice = make([]Roller, count)
+	for i := range g.Dice {
 		die, err := NewDie(typ, size, slices.Clone(dieModifiers))
 		if err != nil {
 			return nil, err
 		}
-		die.SetParent(rg)
-		dice[i] = die
+		die.SetParent(g)
+		g.Dice[i] = die
 	}
-	rg.Modifiers = groupModifiers
-
-	return rg, nil
-}
-
-// FullRoll rolls each die embedded in the dice group.
-func (rg *RollerGroup) FullRoll(ctx context.Context) error {
-	// ensure the context has a roll counter and maximum rolls, if not present
-	ctx = NewContextFromContext(ctx)
-
-	if err := rg.Group.FullRoll(ctx); err != nil {
-		return err
-	}
-	for _, mod := range rg.Modifiers {
-		err := mod.Apply(ctx, rg)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// Reroll re-rolls each die within the dice group.
-func (rg *RollerGroup) Reroll(ctx context.Context) error {
-	if err := rg.Group.Reroll(ctx); err != nil {
-		return err
-	}
-	for _, mod := range rg.Modifiers {
-		err := mod.Apply(ctx, rg)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// Add adds a Roller to the RollerGroup's embedded Group and sets this as the
-// Roller's parent.
-func (rg *RollerGroup) Add(r Roller) {
-	r.SetParent(rg)
-	rg.Group.Add(r)
-}
-
-func (rg *RollerGroup) ToGraphviz() string {
-	var b bytes.Buffer
-	fmt.Fprintf(&b, "\"%p\" [label=\"%T\"];\n", rg, rg)
-	fmt.Fprintf(&b, "\"%p\" -> \"%p\"", rg, rg.Group)
-	fmt.Fprintf(&b, "%s\n", rg.Group.ToGraphviz())
-	if rg.Parent() != nil {
-		fmt.Fprintf(&b, "\"%p\" -> \"%p\" [dir=back style=dashed color=red];\n", rg.Parent(), rg)
-	}
-	return b.String()
+	return g, nil
 }
 
 // All is a helper function that returns true if all Rollers of a slice match a

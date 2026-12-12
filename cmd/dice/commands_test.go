@@ -111,7 +111,7 @@ func TestEvalCommand(t *testing.T) {
 
 func TestRollCommand(t *testing.T) {
 	got, _, err := capture(t, func() error {
-		return rollCommand(options{args: []string{"1d1"}, field: "group", format: "json"})
+		return rollCommand(options{args: []string{"1d1"}, field: "dice", format: "json"})
 	})
 	if err != nil {
 		t.Fatalf("rollCommand() error = %v", err)
