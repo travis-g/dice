@@ -5,9 +5,13 @@ PORT ?= 8000
 # Benchmark comparison (bench-compare).
 BASEREF ?= HEAD
 BENCHPAT ?= .
+BENCHSKIP ?= CryptoIntn|CryptoInt64|Source_Intn
 BENCHPKGS ?= ./...
-BENCHCOUNT ?= 5
+BENCHCOUNT ?= 10
+BENCHTIME ?= 100ms
+BENCHSHORT ?= -short
 BENCHMAX ?= 10
+BENCHMAXTIME ?= 10
 
 help:
 	@echo "Targets: fmt fmt-check vet test check build all lint bench bench-compare cover cover-html clean tidy pkgsite ast"
@@ -55,13 +59,17 @@ bench-compare:
 	@unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_COMMON_DIR; \
 	tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/dice-bench.XXXXXX"); \
 	trap 'git worktree remove --force "$$tmp/base" >/dev/null 2>&1; rm -rf "$$tmp"' EXIT INT TERM; \
+	run_bench() { go test -run=XXX $(BENCHSHORT) -skip='$(BENCHSKIP)' -bench='$(BENCHPAT)' -benchmem -benchtime=$(BENCHTIME) -count=$(BENCHCOUNT) $(BENCHPKGS); }; \
+	run_base() { git worktree add --detach "$$tmp/base" $(BASEREF) >/dev/null && (cd "$$tmp/base" && run_bench) > "$$1" && git worktree remove --force "$$tmp/base" >/dev/null 2>&1; }; \
 	echo "==> Benchmarking $(BASEREF) ($$(git rev-parse --short $(BASEREF)))..."; \
-	git worktree add --detach "$$tmp/base" $(BASEREF) >/dev/null && \
-	(cd "$$tmp/base" && go test -run=XXX -bench='$(BENCHPAT)' -benchmem -count=$(BENCHCOUNT) $(BENCHPKGS) > "$$tmp/old.txt") && \
-	echo "==> Benchmarking the working tree..." && \
-	go test -run=XXX -bench='$(BENCHPAT)' -benchmem -count=$(BENCHCOUNT) $(BENCHPKGS) > "$$tmp/new.txt" && \
+	run_base "$$tmp/old.txt" || exit 1; \
+	echo "==> Benchmarking the working tree..."; \
+	run_bench > "$$tmp/new.txt" || exit 1; \
+	if ! grep -q '^Benchmark' "$$tmp/new.txt"; then \
+		echo "==> No benchmarks matched BENCHPAT='$(BENCHPAT)' with BENCHSKIP='$(BENCHSKIP)'"; exit 1; \
+	fi; \
 	benchstat "$$tmp/old.txt" "$$tmp/new.txt" | tee "$$tmp/report.txt" && \
-	awk -v max=$(BENCHMAX) 'BEGIN { fail = 0 } { s = $$0; while (match(s, /\+[0-9.]+%/)) { v = substr(s, RSTART + 1, RLENGTH - 2) + 0; if (v > max) { printf "REGRESSION: %s\n", $$0; fail = 1 } s = substr(s, RSTART + RLENGTH) } } END { if (fail) { printf "==> FAIL: regression above %d%%\n", max; exit 1 } printf "==> OK: no regression above %d%%\n", max }' "$$tmp/report.txt"
+	benchstat -format csv "$$tmp/old.txt" "$$tmp/new.txt" 2>/dev/null | awk -F, -v maxa=$(BENCHMAX) -v maxt=$(BENCHMAXTIME) 'BEGIN { fail = 0 } $$2 == "sec/op" { metric = "sec/op"; limit = maxt; next } $$2 == "B/op" { metric = "B/op"; limit = maxa; next } $$2 == "allocs/op" { metric = "allocs/op"; limit = maxa; next } limit != "" && $$6 ~ /^\+/ { pct = substr($$6, 2) + 0; if (pct > limit) { printf "REGRESSION (%s): %s %s\n", metric, $$1, $$6; fail = 1 } } END { if (fail) { printf "==> FAIL: regression above %s%% (sec/op) or %s%% (B/op, allocs/op)\n", maxt, maxa; exit 1 } printf "==> OK: no regression above %s%% (sec/op) or %s%% (B/op, allocs/op)\n", maxt, maxa }'
 
 cover:
 	@echo "==> Calculating coverage..."

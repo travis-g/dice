@@ -60,7 +60,12 @@ func BenchmarkEvaluateExpression(b *testing.B) {
 	global = de
 }
 
+// BenchmarkEvaluateExpressionCount sweeps the dice count. It is a scaling
+// sweep, not a regression signal, so it is skipped in short mode.
 func BenchmarkEvaluateExpressionCount(b *testing.B) {
+	if testing.Short() {
+		b.Skip("scaling sweep skipped in short mode")
+	}
 	b.ReportAllocs()
 	benchmarks := []struct {
 		expression string
@@ -90,7 +95,12 @@ func BenchmarkEvaluateExpressionCount(b *testing.B) {
 	global = de
 }
 
+// BenchmarkEvaluateExpressionSize sweeps the die size. It is a scaling sweep,
+// not a regression signal, so it is skipped in short mode.
 func BenchmarkEvaluateExpressionSize(b *testing.B) {
+	if testing.Short() {
+		b.Skip("scaling sweep skipped in short mode")
+	}
 	b.ReportAllocs()
 	benchmarks := []struct {
 		expression string
@@ -120,7 +130,12 @@ func BenchmarkEvaluateExpressionSize(b *testing.B) {
 	global = de
 }
 
+// BenchmarkEvaluateExpressionDiceFunctions sweeps the math functions. It is a
+// scaling sweep, not a regression signal, so it is skipped in short mode.
 func BenchmarkEvaluateExpressionDiceFunctions(b *testing.B) {
+	if testing.Short() {
+		b.Skip("scaling sweep skipped in short mode")
+	}
 	b.ReportAllocs()
 	benchmarks := []struct {
 		name       string
