@@ -43,7 +43,7 @@ The dice values in these examples vary between runs. Flags must come before the 
 
 ## Build
 
-`make build` formats, tests, and builds the library and CLI. `make test` runs the test suite. See the `Makefile` for the other targets: `fmt`, `lint`, `bench`, `cover`, `clean`, `pkgsite`, and `ast`.
+`make build` formats, tests, and builds the library and CLI. `make test` runs the test suite. See the `Makefile` for the other targets: `fmt`, `lint`, `bench`, `bench-compare`, `cover`, `clean`, `pkgsite`, and `ast`.
 
 ## Library
 

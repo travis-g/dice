@@ -2,8 +2,15 @@
 
 PORT ?= 8000
 
+# Benchmark comparison (bench-compare).
+BASEREF ?= HEAD
+BENCHPAT ?= .
+BENCHPKGS ?= ./...
+BENCHCOUNT ?= 5
+BENCHMAX ?= 10
+
 help:
-	@echo "Targets: fmt vet test check build all lint bench cover cover-html clean tidy pkgsite ast"
+	@echo "Targets: fmt vet test check build all lint bench bench-compare cover cover-html clean tidy pkgsite ast"
 
 fmt:
 	@echo "==> Running gofmt..."
@@ -33,6 +40,18 @@ lint:
 bench:
 	@echo "==> Running benchmarks (may take a while)..."
 	@go test -run=XXX -bench=. ./...
+
+bench-compare:
+	@command -v benchstat >/dev/null || { echo "benchstat not found; install with: go install golang.org/x/perf/cmd/benchstat@latest"; exit 1; }
+	@tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/dice-bench.XXXXXX"); \
+	trap 'git worktree remove --force "$$tmp/base" >/dev/null 2>&1; rm -rf "$$tmp"' EXIT INT TERM; \
+	echo "==> Benchmarking $(BASEREF) ($$(git rev-parse --short $(BASEREF)))..."; \
+	git worktree add --detach "$$tmp/base" $(BASEREF) >/dev/null && \
+	(cd "$$tmp/base" && go test -run=XXX -bench='$(BENCHPAT)' -benchmem -count=$(BENCHCOUNT) $(BENCHPKGS) > "$$tmp/old.txt") && \
+	echo "==> Benchmarking the working tree..." && \
+	go test -run=XXX -bench='$(BENCHPAT)' -benchmem -count=$(BENCHCOUNT) $(BENCHPKGS) > "$$tmp/new.txt" && \
+	benchstat "$$tmp/old.txt" "$$tmp/new.txt" | tee "$$tmp/report.txt" && \
+	awk -v max=$(BENCHMAX) 'BEGIN { fail = 0 } { s = $$0; while (match(s, /\+[0-9.]+%/)) { v = substr(s, RSTART + 1, RLENGTH - 2) + 0; if (v > max) { printf "REGRESSION: %s\n", $$0; fail = 1 } s = substr(s, RSTART + RLENGTH) } } END { if (fail) { printf "==> FAIL: regression above %d%%\n", max; exit 1 } printf "==> OK: no regression above %d%%\n", max }' "$$tmp/report.txt"
 
 cover:
 	@echo "==> Calculating coverage..."
@@ -66,4 +85,4 @@ ast:
 	echo "==> Serving diagram at http://localhost:$(PORT) (Ctrl-C to quit)" && \
 	python3 -m http.server $(PORT) --directory "$$tmpdir"
 
-.PHONY: help fmt vet test check build all lint bench cover cover-html clean tidy pkgsite ast
+.PHONY: help fmt vet test check build all lint bench bench-compare cover cover-html clean tidy pkgsite ast
