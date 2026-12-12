@@ -1,3 +1,8 @@
+.DEFAULT_GOAL := help
+
+help:
+	@echo "Targets: fmt build test lint bench cover clean pkgsite ast"
+
 fmt:
 	@echo "==> Running gofmt..."
 	go fmt ./...
@@ -22,12 +27,12 @@ bench: test
 
 cover:
 	@echo "==> Calculating coverage..."
-	@go test -coverprofile=coverage.out . ./ast
+	@go test -coverprofile=coverage.out ./...
 	@go tool cover -func=coverage.out | grep -vE "^total" | sort -k3,3n
 	@go tool cover -html=coverage.out
 
 clean:
-	@rm -f dice dice.exe parser parser.exe coverage.out
+	@rm -f dice dice.exe coverage.out
 
 pkgsite:
 	@echo "==> View pkgsite at http://localhost:8080/github.com/travis-g/dice"
@@ -42,4 +47,4 @@ ast: fmt test
 	echo "==> Serving diagram at http://localhost:8000 (Ctrl-C to quit)" && \
 	python3 -m http.server 8000 --directory "$$tmpdir"
 
-.PHONY: clean build pkgsite
+.PHONY: help fmt build test lint bench cover clean pkgsite ast
