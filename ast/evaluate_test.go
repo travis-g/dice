@@ -1,7 +1,9 @@
 package ast
 
 import (
+	"context"
 	"errors"
+	"reflect"
 	"testing"
 )
 
@@ -61,6 +63,53 @@ func TestEvaluateRoot(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestEvaluateRootTraceWithDice(t *testing.T) {
+	ctx := newContextWithParams(testParams)
+	tests := []struct {
+		name       string
+		expression string
+		wantValue  float64
+		wantTrace  string
+		wantTerms  []string
+	}{
+		{"dice and math", "1d6+1", 3, "[2]+1", []string{"d6"}},
+		{"dice in function", "max(1d6, 1)", 2, "max([2], 1)", []string{"d6"}},
+		{"dice in query", "?{roll}+1", 3, "[2]+1", []string{"2d20"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root, err := ParseString(tt.expression, false)
+			if err != nil {
+				t.Fatalf("parse error: %v", err)
+			}
+			roller := &stubRoller{}
+			trace, err := root.TraceWith(ctx, roller)
+			if err != nil {
+				t.Fatalf("TraceWith() error = %v", err)
+			}
+			if trace.Value != tt.wantValue {
+				t.Errorf("TraceWith() value = %v, want %v", trace.Value, tt.wantValue)
+			}
+			if got := trace.String(); got != tt.wantTrace {
+				t.Errorf("TraceWith() trace = %q, want %q", got, tt.wantTrace)
+			}
+			if !reflect.DeepEqual(roller.terms, tt.wantTerms) {
+				t.Errorf("Roll() terms = %v, want %v", roller.terms, tt.wantTerms)
+			}
+		})
+	}
+}
+
+// stubRoller returns a fixed total for every dice term.
+type stubRoller struct {
+	terms []string
+}
+
+func (s *stubRoller) Roll(ctx context.Context, d *Dice, modifiers []*Modifier, groupModifiers []*GroupModifier) (float64, string, error) {
+	s.terms = append(s.terms, d.String())
+	return 2, "[2]", nil
 }
 
 func TestEvaluateRootContainsDice(t *testing.T) {

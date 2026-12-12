@@ -20,6 +20,11 @@ type EvaluationTrace struct {
 	// Value is the node's evaluated result.
 	Value float64 `json:"value"`
 
+	// Rendered is the rendered dice result for a dice leaf, such as
+	// "[2, 3, 4]". It is set only when the leaf is evaluated through a
+	// [Roller].
+	Rendered string `json:"rendered,omitempty"`
+
 	// Op is the operation that combined the node's children. Binary operators
 	// use their symbol, parentheses use "()", and resolved queries use "?{}".
 	// Function calls use the lowercased function name. Leaf nodes have no Op.
@@ -40,6 +45,9 @@ func (t *EvaluationTrace) render(parentPrecedence int) string {
 	}
 	switch t.Op {
 	case "":
+		if t.Rendered != "" {
+			return t.Rendered
+		}
 		return t.Expression
 	case "()":
 		if len(t.Children) == 0 {
@@ -50,7 +58,7 @@ func (t *EvaluationTrace) render(parentPrecedence int) string {
 		if len(t.Children) == 0 {
 			return t.Expression
 		}
-		return t.Children[0].String()
+		return t.Children[0].render(parentPrecedence)
 	}
 	precedence := opPrecedence(t.Op)
 	if precedence == 0 {

@@ -1,5 +1,14 @@
 package ast
 
+import "context"
+
+// A Roller rolls dice terms on behalf of [Root.TraceWith]. It returns the
+// term's total and its rendered result, such as "[2, 3, 4]". The ast package
+// calls the roller for each dice term and does not modify the term.
+type Roller interface {
+	Roll(ctx context.Context, d *Dice, modifiers []*Modifier, groupModifiers []*GroupModifier) (total float64, rendered string, err error)
+}
+
 // contextKey is an internal custom type for request context keys.
 type contextKey string
 

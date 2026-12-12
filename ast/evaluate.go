@@ -12,18 +12,41 @@ import (
 // maxQueryDepth bounds recursive query resolution.
 const maxQueryDepth = 32
 
+// evaluator carries evaluation state through a trace. A nil roller leaves
+// dice terms unevaluated.
+type evaluator struct {
+	roller Roller
+	depth  int
+}
+
+// child returns the evaluator for a query value nested one level deeper.
+func (ev *evaluator) child() *evaluator {
+	return &evaluator{roller: ev.roller, depth: ev.depth + 1}
+}
+
 // Trace evaluates the AST rooted at a Root node and returns the full evaluation
 // trace. Query values are resolved from context parameters or query options.
 // A tree that contains a dice term returns [ErrContainsDice] after evaluating
 // every pure subexpression.
 func (r *Root) Trace(ctx context.Context) (*EvaluationTrace, error) {
+	return r.trace(ctx, &evaluator{})
+}
+
+// TraceWith evaluates the AST like [Root.Trace], but rolls each dice term with
+// the supplied roller. The ast package keeps traversal, precedence, queries,
+// and traces; the roller supplies only the dice totals.
+func (r *Root) TraceWith(ctx context.Context, roller Roller) (*EvaluationTrace, error) {
+	return r.trace(ctx, &evaluator{roller: roller})
+}
+
+func (r *Root) trace(ctx context.Context, ev *evaluator) (*EvaluationTrace, error) {
 	if r == nil {
 		return nil, ErrInvalidStructField
 	}
 	if r.Expr == nil {
 		return &EvaluationTrace{}, nil
 	}
-	return r.Expr.evaluate(ctx)
+	return r.Expr.evaluate(ctx, ev)
 }
 
 // Evaluate computes the numeric result of the AST rooted at a Root node.
@@ -91,7 +114,7 @@ func (r *Root) Resolve(ctx context.Context) (Node, error) {
 }
 
 func (e *Expr) Evaluate(ctx context.Context) (float64, error) {
-	trace, err := e.evaluate(ctx)
+	trace, err := e.evaluate(ctx, &evaluator{})
 	if err != nil {
 		return 0, err
 	}
@@ -101,14 +124,14 @@ func (e *Expr) Evaluate(ctx context.Context) (float64, error) {
 	return trace.Value, nil
 }
 
-func (e *Expr) evaluate(ctx context.Context) (*EvaluationTrace, error) {
+func (e *Expr) evaluate(ctx context.Context, ev *evaluator) (*EvaluationTrace, error) {
 	if e == nil || e.L == nil {
 		return nil, ErrInvalidStructField
 	}
 
-	// Terms are combined in contiguous runs. A dice term ends the current run
-	// because its value is unknown, but every pure run is still evaluated so
-	// that real math errors take precedence over ErrContainsDice.
+	// Terms are combined in contiguous runs. An unevaluated dice term ends the
+	// current run because its value is unknown, but every pure run is still
+	// evaluated so that real math errors take precedence over ErrContainsDice.
 	run := make([]exprValue, 0, len(e.R)+1)
 	runOps := make([]string, 0, len(e.R))
 	containsDice := false
@@ -122,7 +145,7 @@ func (e *Expr) evaluate(ctx context.Context) (*EvaluationTrace, error) {
 		return result, err
 	}
 
-	first, err := e.L.evaluate(ctx)
+	first, err := e.L.evaluate(ctx, ev)
 	if err != nil {
 		if !errors.Is(err, ErrContainsDice) {
 			return nil, err
@@ -136,7 +159,7 @@ func (e *Expr) evaluate(ctx context.Context) (*EvaluationTrace, error) {
 		if opTerm == nil || opTerm.Term == nil {
 			return nil, ErrInvalidStructField
 		}
-		term, err := opTerm.Term.evaluate(ctx)
+		term, err := opTerm.Term.evaluate(ctx, ev)
 		if err != nil {
 			if !errors.Is(err, ErrContainsDice) {
 				return nil, err
@@ -184,7 +207,7 @@ func (e *Expr) Resolve(ctx context.Context) (Node, error) {
 }
 
 func (f *Func) Evaluate(ctx context.Context) (float64, error) {
-	trace, err := f.evaluate(ctx)
+	trace, err := f.evaluate(ctx, &evaluator{})
 	if err != nil {
 		return 0, err
 	}
@@ -194,7 +217,7 @@ func (f *Func) Evaluate(ctx context.Context) (float64, error) {
 	return trace.Value, nil
 }
 
-func (f *Func) evaluate(ctx context.Context) (*EvaluationTrace, error) {
+func (f *Func) evaluate(ctx context.Context, ev *evaluator) (*EvaluationTrace, error) {
 	if f == nil {
 		return nil, ErrInvalidStructField
 	}
@@ -206,7 +229,7 @@ func (f *Func) evaluate(ctx context.Context) (*EvaluationTrace, error) {
 			if arg == nil {
 				return nil, ErrInvalidStructField
 			}
-			child, err := arg.evaluate(ctx)
+			child, err := arg.evaluate(ctx, ev)
 			if err != nil {
 				if !errors.Is(err, ErrContainsDice) {
 					return nil, err
@@ -242,7 +265,7 @@ func (f *Func) Resolve(ctx context.Context) (Node, error) {
 }
 
 func (q *Query) Evaluate(ctx context.Context) (float64, error) {
-	trace, err := q.evaluate(ctx)
+	trace, err := q.evaluate(ctx, &evaluator{})
 	if err != nil {
 		return 0, err
 	}
@@ -272,7 +295,7 @@ func (q *Query) Value(ctx context.Context) (string, bool) {
 	return value, value != ""
 }
 
-func (q *Query) evaluate(ctx context.Context) (*EvaluationTrace, error) {
+func (q *Query) evaluate(ctx context.Context, ev *evaluator) (*EvaluationTrace, error) {
 	if q == nil {
 		return nil, ErrInvalidStructField
 	}
@@ -283,11 +306,14 @@ func (q *Query) evaluate(ctx context.Context) (*EvaluationTrace, error) {
 		}
 		return nil, fmt.Errorf("query %q has no resolvable option", q.Name)
 	}
-	return q.traceResolved(ctx, value)
+	return q.traceResolved(ctx, ev, value)
 }
 
-func (q *Query) traceResolved(ctx context.Context, expression string) (*EvaluationTrace, error) {
-	child, err := evaluateExpressionString(ctx, expression)
+func (q *Query) traceResolved(ctx context.Context, ev *evaluator, expression string) (*EvaluationTrace, error) {
+	if ev.depth >= maxQueryDepth {
+		return nil, fmt.Errorf("query %q nested more than %d levels deep", q.Name, maxQueryDepth)
+	}
+	child, err := evaluateExpressionString(ctx, ev.child(), expression)
 	if err != nil {
 		return nil, err
 	}
@@ -347,7 +373,7 @@ func (ot *OpTerm) Resolve(ctx context.Context) (Node, error) {
 }
 
 func (t *Term) Evaluate(ctx context.Context) (float64, error) {
-	trace, err := t.evaluate(ctx)
+	trace, err := t.evaluate(ctx, &evaluator{})
 	if err != nil {
 		return 0, err
 	}
@@ -357,13 +383,13 @@ func (t *Term) Evaluate(ctx context.Context) (float64, error) {
 	return trace.Value, nil
 }
 
-func (t *Term) evaluate(ctx context.Context) (*EvaluationTrace, error) {
+func (t *Term) evaluate(ctx context.Context, ev *evaluator) (*EvaluationTrace, error) {
 	if t == nil {
 		return nil, ErrInvalidStructField
 	}
 	switch {
 	case t.Subexpr != nil:
-		inner, err := t.Subexpr.evaluate(ctx)
+		inner, err := t.Subexpr.evaluate(ctx, ev)
 		if err != nil {
 			return nil, err
 		}
@@ -374,16 +400,27 @@ func (t *Term) evaluate(ctx context.Context) (*EvaluationTrace, error) {
 			Children:   []*EvaluationTrace{inner},
 		}, nil
 	case t.Query != nil:
-		return t.Query.evaluate(ctx)
+		return t.Query.evaluate(ctx, ev)
 	case t.Number != nil:
 		return &EvaluationTrace{
 			Expression: t.String(),
 			Value:      *t.Number,
 		}, nil
 	case t.Dice != nil:
-		return nil, ErrContainsDice
+		if ev.roller == nil {
+			return nil, ErrContainsDice
+		}
+		total, rendered, err := ev.roller.Roll(ctx, t.Dice, t.Modifiers, t.GroupModifier)
+		if err != nil {
+			return nil, err
+		}
+		return &EvaluationTrace{
+			Expression: t.String(),
+			Value:      total,
+			Rendered:   rendered,
+		}, nil
 	case t.Func != nil:
-		return t.Func.evaluate(ctx)
+		return t.Func.evaluate(ctx, ev)
 	default:
 		return nil, ErrInvalidStructField
 	}
@@ -554,14 +591,14 @@ func resolveQueryParameter(ctx context.Context, name string) (string, bool) {
 	return "", false
 }
 
-func evaluateExpressionString(ctx context.Context, expression string) (*EvaluationTrace, error) {
+func evaluateExpressionString(ctx context.Context, ev *evaluator, expression string) (*EvaluationTrace, error) {
 	expression = strings.TrimSpace(expression)
 	if expression == "" {
 		return nil, ErrInvalidStructField
 	}
 	root, err := ParseString(expression, false)
 	if err == nil {
-		return root.Trace(ctx)
+		return root.trace(ctx, ev)
 	}
 	if value, err2 := strconv.ParseFloat(expression, 64); err2 == nil {
 		return &EvaluationTrace{Expression: expression, Value: value}, nil

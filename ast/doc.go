@@ -81,6 +81,11 @@
 // evaluating every pure subexpression. Use the github.com/travis-g/dice
 // package to roll dice.
 //
+// Call [Root.TraceWith] with a [Roller] to roll dice during evaluation.
+// The roller receives each dice term and returns its total and rendered
+// result. The ast package still resolves queries, applies precedence, and
+// builds the trace.
+//
 // # Traces
 //
 // Call [Root.Trace] to get an [EvaluationTrace]. A trace is a tree that
