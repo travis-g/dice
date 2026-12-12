@@ -13,9 +13,14 @@ insert_final_newline = true
 
 [Makefile]
 indent_style = tab
+tab_width = 4
 
-[*.{go,txt}]
+[*.go]
 indent_style = tab
+tab_width = 4
+
+[*.{yml,yaml}]
+indent_size = 2
 
 [*.md]
 trim_trailing_whitespace = false
