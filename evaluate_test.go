@@ -11,8 +11,8 @@ import (
 
 // Check implements
 var (
-	_ = fmt.Stringer(&ExpressionResult{})
-	_ = fmt.GoStringer(&ExpressionResult{})
+	_ = fmt.Stringer(&EvaluationTrace{})
+	_ = fmt.GoStringer(&EvaluationTrace{})
 )
 
 // write-only global variable to prevent compiler optimizations
@@ -48,7 +48,7 @@ func BenchmarkEvaluateExpression(b *testing.B) {
 		{"3d20+2d4"},
 		{"100d6"},
 	}
-	var de *ExpressionResult
+	var de *EvaluationTrace
 	for _, bmark := range benchmarks {
 		ctx := makeTestContext()
 		b.Run(bmark.expression, func(b *testing.B) {
@@ -78,7 +78,7 @@ func BenchmarkEvaluateExpressionCount(b *testing.B) {
 		{"50d20"},
 		{"100d20"},
 	}
-	var de *ExpressionResult
+	var de *EvaluationTrace
 	for _, bmark := range benchmarks {
 		ctx := makeTestContext()
 		b.Run(bmark.expression, func(b *testing.B) {
@@ -108,7 +108,7 @@ func BenchmarkEvaluateExpressionSize(b *testing.B) {
 		{"1d50"},
 		{"1d100"},
 	}
-	var de *ExpressionResult
+	var de *EvaluationTrace
 	for _, bmark := range benchmarks {
 		ctx := makeTestContext()
 		b.Run(bmark.expression, func(b *testing.B) {
@@ -132,7 +132,7 @@ func BenchmarkEvaluateExpressionDiceFunctions(b *testing.B) {
 		{"ceil", "ceil(0.5)"},
 		{"round", "round(0.5)"},
 	}
-	var de *ExpressionResult
+	var de *EvaluationTrace
 	for _, bmark := range benchmarks {
 		ctx := makeTestContext()
 		b.Run(bmark.name, func(b *testing.B) {
@@ -151,7 +151,7 @@ func BenchmarkEvaluateExpressionModifiers(b *testing.B) {
 	b.ReportAllocs()
 	seedSource(b)
 	ctx := makeTestContext()
-	var de *ExpressionResult
+	var de *EvaluationTrace
 	for _, notation := range benchNotations {
 		b.Run(notation, func(b *testing.B) {
 			b.ReportAllocs()
@@ -180,7 +180,7 @@ func TestEvaluateExpressionDiceFunctions(t *testing.T) {
 		{"round(0.6)", 1},
 		{"round(0.4)", 0},
 	}
-	var de *ExpressionResult
+	var de *EvaluationTrace
 	for _, tc := range testCases {
 		t.Logf("evaluating %s", tc.expression)
 		ctx := makeTestContext()
@@ -209,7 +209,7 @@ func TestEvaluateExpression(t *testing.T) {
 		{"abs(0-3)", 3},
 		{"floor(max(d0,d0)/2+3)", 3},
 	}
-	var de *ExpressionResult
+	var de *EvaluationTrace
 	for _, tc := range testCases {
 		t.Logf("evaluating %s", tc.expression)
 		ctx := makeTestContext()
@@ -240,7 +240,7 @@ func TestEvaluateExpressionDiceNotation(t *testing.T) {
 		{"2d1d", 1},
 		{"2d1d2", 0},
 	}
-	var de *ExpressionResult
+	var de *EvaluationTrace
 	for _, tc := range testCases {
 		t.Run(tc.expression, func(t *testing.T) {
 			de, err := EvaluateExpression(makeTestContext(), tc.expression)
@@ -292,17 +292,17 @@ func TestEvaluateExpressionTrace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("error evaluating: %s", err)
 	}
-	if de.Trace == nil || de.Trace.AST == nil {
+	if de == nil || de.AST == nil {
 		t.Fatal("EvaluateExpression() trace is nil")
 	}
-	if got := de.Trace.Rolled; got != "[1]+2" {
-		t.Errorf("Trace.Rolled = %q, want %q", got, "[1]+2")
+	if got := de.Rolled; got != "[1]+2" {
+		t.Errorf("Rolled = %q, want %q", got, "[1]+2")
 	}
-	if got := de.Trace.Value; got != 3 {
-		t.Errorf("Trace.Value = %v, want %v", got, 3)
+	if got := de.Result; got != 3 {
+		t.Errorf("Result = %v, want %v", got, 3)
 	}
-	if got := len(de.Trace.Dice); got != 1 {
-		t.Errorf("len(Trace.Dice) = %v, want 1", got)
+	if got := len(de.Dice); got != 1 {
+		t.Errorf("len(Dice) = %v, want 1", got)
 	}
 }
 
@@ -403,7 +403,7 @@ func TestEvaluateExpressionFunctions(t *testing.T) {
 		{"round-down", "round(0.49)", 0},
 		{"round-up", "round(0.5)", 1},
 	}
-	var de *ExpressionResult
+	var de *EvaluationTrace
 	for _, tc := range testCases {
 		ctx := context.Background()
 		de, err := EvaluateExpression(ctx, tc.expression)
