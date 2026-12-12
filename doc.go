@@ -16,7 +16,7 @@ X-sided dice to roll is 1: 1dX can be written as simply dX.
 
 Call [EvaluateExpression] to parse and evaluate an expression. The ast package
 parses dice notation and evaluates the math, but it never rolls dice. This
-package rolls each dice term and substitutes its total before the math is
-evaluated.
+package rolls each dice term through an [ast.Roller] while the ast
+package evaluates.
 */
 package dice

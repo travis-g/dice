@@ -76,10 +76,10 @@ could be a simple expression or more complex.
 	min(d20,d20)+1
 	floor(max(d20,2d12k1)/2+3)
 
-The ast package parses the expression but does not roll dice. This package
-substitutes each rolled total into the parsed tree before the ast package
-evaluates the remaining math. Context parameters are resolved from query
-expressions such as ?{name} during evaluation.
+The ast package parses and evaluates the expression but does not roll dice.
+This package supplies an [ast.Roller] that rolls each dice term during
+evaluation. Context parameters are resolved from query expressions such as
+?{name} during evaluation.
 */
 func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResult, error) {
 	// ensure the context has a roll counter and maximum rolls, if not present
@@ -104,14 +104,9 @@ func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResu
 		return nil, ast.ErrNilExpression
 	}
 
-	// roll dice and replace each term with its total
-	resolver := &diceResolver{ctx: ctx}
-	rolled, err := resolver.resolveRoot(root, 0)
-	if err != nil {
-		return nil, err
-	}
-
-	trace, err := root.Trace(ctx)
+	// roll each dice term and substitute its total during evaluation
+	roller := &diceRoller{}
+	trace, err := root.TraceWith(ctx, roller)
 	if err != nil {
 		return nil, err
 	}
@@ -119,13 +114,14 @@ func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResu
 		return de, ErrNilResult
 	}
 
-	de.Dice = resolver.groups
+	rolled := trace.String()
+	de.Dice = roller.groups
 	de.Result = trace.Value
-	de.Rolled = rolled.text
+	de.Rolled = rolled
 	de.Trace = &EvaluationTrace{
 		AST:    trace,
-		Dice:   resolver.groups,
-		Rolled: rolled.text,
+		Dice:   roller.groups,
+		Rolled: rolled,
 		Value:  trace.Value,
 	}
 
