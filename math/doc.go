@@ -16,7 +16,7 @@ https://github.com/Knetic/govaluate.
 
 # Benchmarks
 
-The benchmarks for the math package's functions use math/rand as the random byte
+The benchmarks for the math package's functions use math/rand/v2 as the random byte
 source rather than crypto/rand in order to limit slowness attributed to sourcing
 entropy.
 */

@@ -2,13 +2,12 @@ package dice
 
 import (
 	"fmt"
-	"math/rand"
+	"math/rand/v2"
 	"testing"
 )
 
-// Ensure csprngSource statisfies the rand.Source64 interface; rand.Source64
-// sources use half the entropy of a regular rand.Source.
-var _ = (rand.Source64)(&csprngSource{})
+// Ensure csprngSource satisfies the rand.Source interface.
+var _ = (rand.Source)(&csprngSource{})
 
 // Set of basic range sizes.
 var benchmarks = []struct {
@@ -24,7 +23,7 @@ func BenchmarkSource_Intn(b *testing.B) {
 	for _, bmark := range benchmarks {
 		b.Run(fmt.Sprintf("%d", bmark.size), func(b *testing.B) {
 			for n := 0; n < b.N; n++ {
-				Source.Intn(bmark.size)
+				Source.IntN(bmark.size)
 			}
 		})
 	}

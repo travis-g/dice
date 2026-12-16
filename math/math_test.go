@@ -3,7 +3,7 @@ package math
 import (
 	"context"
 	"fmt"
-	"math/rand"
+	"math/rand/v2"
 	"testing"
 
 	"github.com/travis-g/dice"
@@ -20,10 +20,11 @@ var (
 	_ = fmt.GoStringer(&ExpressionResult{})
 )
 
-// function to use math/rand as the RNG source
+// function to use math/rand/v2 as the RNG source
 func setSourceMathRand() {
-	seed, _ := dice.CryptoInt64()
-	dice.Source = rand.New(rand.NewSource(seed))
+	seed1, _ := dice.CryptoInt64()
+	seed2, _ := dice.CryptoInt64()
+	dice.Source = rand.New(rand.NewPCG(uint64(seed1), uint64(seed2)))
 }
 
 func makeTestContext() (ctx context.Context) {

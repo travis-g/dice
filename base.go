@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"math"
 	"math/big"
-	"math/rand"
+	"math/rand/v2"
 	"regexp"
 	"strings"
 )
@@ -20,9 +20,8 @@ var MaxDepth int = 3
 // Source is the dice package's global RNG source. Source uses the system's
 // native cryptographically secure pseudorandom number generator by default.
 //
-// Source must be safe for concurrent use: to use something akin to math/rand's
-// thread safe global reader try binding a Source64 with a Mutex. See
-// math/rand's globalRand variable source code for an example.
+// Source must not be used concurrently by multiple goroutines without
+// synchronization.
 var Source *rand.Rand
 
 func init() {
@@ -30,19 +29,10 @@ func init() {
 }
 
 // csprngSource is a wrapper for crypto.Reader that implements
-// rand.Source64.
+// rand.Source.
 type csprngSource struct{}
 
-// Seed is a noop; a csprngSource does not need to be seeded.
-func (s *csprngSource) Seed(int64) {
-	// noop; system CSPRNG cannot be seeded
-}
-
-func (s *csprngSource) Int63() int64 {
-	return int64(s.Uint64() & ^uint64(1<<63))
-}
-
-// Uint64 satisfies the rand.Source64 interface.
+// Uint64 satisfies the rand.Source interface.
 func (s *csprngSource) Uint64() (u uint64) {
 	err := binary.Read(crypto.Reader, binary.BigEndian, &u)
 	if err != nil {
@@ -55,8 +45,8 @@ func (s *csprngSource) Uint64() (u uint64) {
 // int64 using the system's CSPRNG. If there is a problem generating enough
 // entropy it will return a non-nil error.
 //
-// This function was designed to seed math/rand Sources with uniform random
-// values. It will not use the package's global Source.
+// This function was designed to seed random number generators with uniform
+// random values. It will not use the package's global Source.
 func CryptoInt64() (int64, error) {
 	i, err := crypto.Int(crypto.Reader, big.NewInt(math.MaxInt64))
 	if err != nil {
@@ -65,7 +55,7 @@ func CryptoInt64() (int64, error) {
 	return i.Int64(), nil
 }
 
-// CryptoIntn is a convenience wrapper for emulating rand.Intn using
+// CryptoIntn is a convenience wrapper for emulating rand.IntN using
 // crypto/rand. Panics if max <= 0, and any other errors encountered when
 // generating the integer are passed through by err.
 //

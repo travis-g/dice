@@ -90,12 +90,12 @@ func (d *Die) Roll(ctx context.Context) error {
 
 	switch d.Type {
 	case TypeFudge:
-		d.Result = NewResult(float64(Source.Intn(int(d.Size*2+1)) - int(d.Size)))
+		d.Result = NewResult(float64(Source.IntN(int(d.Size*2+1)) - int(d.Size)))
 		if d.Result.Value == -float64(d.Size) {
 			d.CritFailure = true
 		}
 	default:
-		d.Result = NewResult(float64(1 + Source.Intn(int(d.Size))))
+		d.Result = NewResult(float64(1 + Source.IntN(int(d.Size))))
 		if d.Result.Value == 1 {
 			d.CritFailure = true
 		}
