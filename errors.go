@@ -10,6 +10,10 @@ var (
 	// ErrNilDie is returned when a die's passed reference is nil.
 	ErrNilDie = errors.New("nil die passed")
 
+	// ErrNilRNG is returned when a nil random number generator is passed to a
+	// rolling operation.
+	ErrNilRNG = errors.New("nil RNG passed")
+
 	// ErrMaxRolls is returned when a maximum number of rolls/rerolls has been
 	// met or surpassed.
 	ErrMaxRolls = errors.New("max rolls reached")

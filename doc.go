@@ -1,8 +1,7 @@
 /*
 Package dice implements virtualized standard polyhedral and specialty game dice.
-The dice roll calculations are intended to be cryptographically pseudo-random
-through use of crypto/rand, but the entropy source used by the package is
-globally configurable.
+Rolling operations take an explicit *rand.Rand. [NewRand] returns a ChaCha8
+generator seeded from crypto/rand for callers that need a new default source.
 
 # Dice Notation
 

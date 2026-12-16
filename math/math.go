@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"regexp"
 	"strconv"
 	"strings"
@@ -58,10 +59,15 @@ could be a simple expression or more complex.
 	min(d20,d20)+1
 	floor(max(d20,2d12k1)/2+3)
 
+The supplied rng is used for every roll in this evaluation.
+
 EvaluateExpression can likely benefit immensely from optimization and a custom parser
 implementation along with more fine-grained unit tests/benchmarks.
 */
-func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResult, error) {
+func EvaluateExpression(ctx context.Context, expression string, rng *rand.Rand) (*ExpressionResult, error) {
+	if rng == nil {
+		return nil, dice.ErrNilRNG
+	}
 	de := &ExpressionResult{
 		Original: expression,
 		Dice:     make([]*dice.RollerGroup, 0),
@@ -108,7 +114,7 @@ func EvaluateExpression(ctx context.Context, expression string) (*ExpressionResu
 			evalErrors = append(evalErrors, err)
 			return []byte{}
 		}
-		err = d.FullRoll(ctx)
+		err = d.FullRoll(ctx, rng)
 		if err != nil {
 			evalErrors = append(evalErrors, err)
 			return []byte{}

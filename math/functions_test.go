@@ -2,6 +2,7 @@ package math
 
 import (
 	"context"
+	"math/rand/v2"
 	"testing"
 
 	"github.com/travis-g/dice"
@@ -31,7 +32,7 @@ func TestDiceFunctions(t *testing.T) {
 			"foo": "3",
 			"bar": "dfoo",
 		})
-		de, err := EvaluateExpression(ctx, tc.expression)
+		de, err := EvaluateExpression(ctx, tc.expression, rand.New(rand.NewPCG(1, 2)))
 		if err != nil {
 			t.Fatalf("error evaluating %s: %s", tc.expression, err)
 		}

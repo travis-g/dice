@@ -19,7 +19,11 @@ func RollCommand(c *cli.Context) error {
 		return err
 	}
 	group, _ := dice.NewRollerGroup(&props)
-	err = group.FullRoll(ctx)
+	rng, err := dice.NewRand()
+	if err != nil {
+		return err
+	}
+	err = group.FullRoll(ctx, rng)
 	if err != nil {
 		return err
 	}

@@ -20,11 +20,34 @@ var (
 	_ = fmt.GoStringer(&ExpressionResult{})
 )
 
-// function to use math/rand/v2 as the RNG source
-func setSourceMathRand() {
-	seed1, _ := dice.CryptoInt64()
-	seed2, _ := dice.CryptoInt64()
-	dice.Source = rand.New(rand.NewPCG(uint64(seed1), uint64(seed2)))
+func newTestRand() *rand.Rand {
+	return rand.New(rand.NewPCG(1, 2))
+}
+
+func TestEvaluateExpressionWithRand(t *testing.T) {
+	evaluate := func(seed1, seed2 uint64) *ExpressionResult {
+		rng := rand.New(rand.NewPCG(seed1, seed2))
+		result, err := EvaluateExpression(context.Background(), "6d6r<3+2d6", rng)
+		if err != nil {
+			t.Fatalf("EvaluateExpression() error = %v", err)
+		}
+		return result
+	}
+
+	first := evaluate(1, 2)
+	second := evaluate(1, 2)
+	if first.String() != second.String() {
+		t.Errorf("equal seeds produced %q and %q", first.String(), second.String())
+	}
+
+	other := evaluate(3, 4)
+	if first.String() == other.String() {
+		t.Errorf("different seeds produced the same result %q", first.String())
+	}
+
+	if _, err := EvaluateExpression(context.Background(), "d6", nil); err != dice.ErrNilRNG {
+		t.Errorf("EvaluateExpression() with nil RNG error = %v, want %v", err, dice.ErrNilRNG)
+	}
 }
 
 func makeTestContext() (ctx context.Context) {
@@ -34,10 +57,6 @@ func makeTestContext() (ctx context.Context) {
 		"baZ": "0",
 	})
 	return
-}
-
-func init() {
-	setSourceMathRand()
 }
 
 func BenchmarkEvaluate(b *testing.B) {
@@ -61,9 +80,10 @@ func BenchmarkEvaluate(b *testing.B) {
 	var de *ExpressionResult
 	for _, bmark := range benchmarks {
 		ctx := makeTestContext()
+		rng := newTestRand()
 		b.Run(bmark.expression, func(b *testing.B) {
 			for i := 0; i < b.N; i++ {
-				de, _ = EvaluateExpression(ctx, bmark.expression)
+				de, _ = EvaluateExpression(ctx, bmark.expression, rng)
 			}
 		})
 	}
@@ -95,9 +115,10 @@ func BenchmarkEvaluateCount(b *testing.B) {
 	var de *ExpressionResult
 	for _, bmark := range benchmarks {
 		ctx := makeTestContext()
+		rng := newTestRand()
 		b.Run(bmark.expression, func(b *testing.B) {
 			for i := 0; i < b.N; i++ {
-				de, _ = EvaluateExpression(ctx, bmark.expression)
+				de, _ = EvaluateExpression(ctx, bmark.expression, rng)
 			}
 		})
 	}
@@ -125,9 +146,10 @@ func BenchmarkEvaluateSize(b *testing.B) {
 	var de *ExpressionResult
 	for _, bmark := range benchmarks {
 		ctx := makeTestContext()
+		rng := newTestRand()
 		b.Run(bmark.expression, func(b *testing.B) {
 			for i := 0; i < b.N; i++ {
-				de, _ = EvaluateExpression(ctx, bmark.expression)
+				de, _ = EvaluateExpression(ctx, bmark.expression, rng)
 			}
 		})
 	}
@@ -149,9 +171,10 @@ func BenchmarkEvaluateDiceFunctions(b *testing.B) {
 	var de *ExpressionResult
 	for _, bmark := range benchmarks {
 		ctx := makeTestContext()
+		rng := newTestRand()
 		b.Run(bmark.name, func(b *testing.B) {
 			for i := 0; i < b.N; i++ {
-				de, _ = EvaluateExpression(ctx, bmark.expression)
+				de, _ = EvaluateExpression(ctx, bmark.expression, rng)
 			}
 		})
 	}
@@ -183,7 +206,7 @@ func TestEvaluateDiceFunctions(t *testing.T) {
 	var de *ExpressionResult
 	for _, tc := range testCases {
 		ctx := makeTestContext()
-		de, err := EvaluateExpression(ctx, tc.expression)
+		de, err := EvaluateExpression(ctx, tc.expression, newTestRand())
 		t.Logf("evaluating %s; got %v", tc.expression, de)
 		if err != nil {
 			t.Fatalf("error evaluating \"%s\": %s", tc.expression, err)
@@ -215,7 +238,7 @@ func TestEvaluate(t *testing.T) {
 	var de *ExpressionResult
 	for _, tc := range testCases {
 		ctx := makeTestContext()
-		de, err := EvaluateExpression(ctx, tc.expression)
+		de, err := EvaluateExpression(ctx, tc.expression, newTestRand())
 		t.Logf("evaluating %s; got %v", tc.expression, de)
 		if err != nil {
 			t.Fatalf("error evaluating \"%s\": %s", tc.expression, err)

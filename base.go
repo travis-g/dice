@@ -2,7 +2,6 @@ package dice
 
 import (
 	crypto "crypto/rand"
-	"encoding/binary"
 	"fmt"
 	"math"
 	"math/big"
@@ -17,28 +16,13 @@ var MaxRolls uint64 = math.MaxUint64
 // MaxDepth is the maximum number of replacement iterations allowed for a parse.
 var MaxDepth int = 3
 
-// Source is the dice package's global RNG source. Source uses the system's
-// native cryptographically secure pseudorandom number generator by default.
-//
-// Source must not be used concurrently by multiple goroutines without
-// synchronization.
-var Source *rand.Rand
-
-func init() {
-	Source = rand.New(&csprngSource{})
-}
-
-// csprngSource is a wrapper for crypto.Reader that implements
-// rand.Source.
-type csprngSource struct{}
-
-// Uint64 satisfies the rand.Source interface.
-func (s *csprngSource) Uint64() (u uint64) {
-	err := binary.Read(crypto.Reader, binary.BigEndian, &u)
-	if err != nil {
-		panic(err)
+// NewRand returns a new ChaCha8 generator seeded from the system CSPRNG.
+func NewRand() (*rand.Rand, error) {
+	var seed [32]byte
+	if _, err := crypto.Read(seed[:]); err != nil {
+		return nil, err
 	}
-	return
+	return rand.New(rand.NewChaCha8(seed)), nil
 }
 
 // CryptoInt64 is a convenience function that returns a cryptographically random
@@ -46,7 +30,7 @@ func (s *csprngSource) Uint64() (u uint64) {
 // entropy it will return a non-nil error.
 //
 // This function was designed to seed random number generators with uniform
-// random values. It will not use the package's global Source.
+// random values.
 func CryptoInt64() (int64, error) {
 	i, err := crypto.Int(crypto.Reader, big.NewInt(math.MaxInt64))
 	if err != nil {
@@ -58,8 +42,6 @@ func CryptoInt64() (int64, error) {
 // CryptoIntn is a convenience wrapper for emulating rand.IntN using
 // crypto/rand. Panics if max <= 0, and any other errors encountered when
 // generating the integer are passed through by err.
-//
-// CryptoIntn does not use the package's global Source, it uses crypto.Reader.
 func CryptoIntn(max int) (n int, err error) {
 	bigInt, err := crypto.Int(crypto.Reader, big.NewInt(int64(max)))
 	n = int(bigInt.Int64())

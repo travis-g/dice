@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"math/rand/v2"
 	"sync/atomic"
 )
 
@@ -65,9 +66,12 @@ func NewDieWithParent(props *RollerProperties, parent Roller) (Roller, error) {
 }
 
 // Roll rolls a die based on the die's size and type and calculates a value.
-func (d *Die) Roll(ctx context.Context) error {
+func (d *Die) Roll(ctx context.Context, rng *rand.Rand) error {
 	if d == nil {
 		return ErrNilDie
+	}
+	if rng == nil {
+		return ErrNilRNG
 	}
 
 	// Check if rolled too many times already
@@ -90,12 +94,12 @@ func (d *Die) Roll(ctx context.Context) error {
 
 	switch d.Type {
 	case TypeFudge:
-		d.Result = NewResult(float64(Source.IntN(int(d.Size*2+1)) - int(d.Size)))
+		d.Result = NewResult(float64(rng.IntN(int(d.Size*2+1)) - int(d.Size)))
 		if d.Result.Value == -float64(d.Size) {
 			d.CritFailure = true
 		}
 	default:
-		d.Result = NewResult(float64(1 + Source.IntN(int(d.Size))))
+		d.Result = NewResult(float64(1 + rng.IntN(int(d.Size))))
 		if d.Result.Value == 1 {
 			d.CritFailure = true
 		}
@@ -116,9 +120,12 @@ func (d *Die) reset() {
 
 // FullRoll rolls the Die. The die will be reset if it had been rolled
 // previously.
-func (d *Die) FullRoll(ctx context.Context) error {
+func (d *Die) FullRoll(ctx context.Context, rng *rand.Rand) error {
 	if d == nil {
 		return ErrNilDie
+	}
+	if rng == nil {
+		return ErrNilRNG
 	}
 
 	// Check if rolled too many times already
@@ -126,13 +133,13 @@ func (d *Die) FullRoll(ctx context.Context) error {
 		return ErrMaxRolls
 	}
 
-	if err := d.Roll(ctx); err != nil {
+	if err := d.Roll(ctx, rng); err != nil {
 		return err
 	}
 
 	// Apply modifiers
 	for i := 0; i < len(d.Modifiers); i++ {
-		err := d.Modifiers[i].Apply(ctx, d)
+		err := d.Modifiers[i].Apply(ctx, rng, d)
 		switch {
 		// die rerolled, so restart validation checks with new modifiers
 		case err == ErrRerolled:
@@ -147,9 +154,12 @@ func (d *Die) FullRoll(ctx context.Context) error {
 }
 
 // Reroll performs a reroll after resetting a Die.
-func (d *Die) Reroll(ctx context.Context) error {
+func (d *Die) Reroll(ctx context.Context, rng *rand.Rand) error {
 	if d == nil {
 		return ErrNilDie
+	}
+	if rng == nil {
+		return ErrNilRNG
 	}
 	if d.Result == nil {
 		return ErrUnrolled
@@ -158,7 +168,7 @@ func (d *Die) Reroll(ctx context.Context) error {
 	d.Result = nil
 	d.Rerolls++
 	// reroll without reapplying all modifiers
-	return d.Roll(ctx)
+	return d.Roll(ctx, rng)
 }
 
 // String returns an expression-like representation of a rolled die or its type,

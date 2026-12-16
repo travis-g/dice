@@ -16,7 +16,11 @@ func EvalCommand(c *cli.Context) error {
 	ctx := dice.NewContextFromContext(context.Background())
 
 	eval := c.Args().Get(0)
-	exp, err := math.EvaluateExpression(ctx, eval)
+	rng, err := dice.NewRand()
+	if err != nil {
+		return err
+	}
+	exp, err := math.EvaluateExpression(ctx, eval, rng)
 	if err != nil {
 		return err
 	}

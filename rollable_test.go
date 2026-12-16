@@ -3,6 +3,7 @@ package dice
 import (
 	"context"
 	"fmt"
+	"math/rand/v2"
 	"sort"
 	"testing"
 )
@@ -195,7 +196,7 @@ func TestRollerGroup_FullRoll(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if err := tt.d.FullRoll(context.Background()); (err != nil) != tt.wantErr {
+			if err := tt.d.FullRoll(context.Background(), rand.New(rand.NewPCG(1, 2))); (err != nil) != tt.wantErr {
 				t.Errorf("RollerGroup.FullRoll() error = %v, wantErr %v", err, tt.wantErr)
 			}
 			t.Logf("rolls = %v", tt.d.Group)

@@ -37,7 +37,13 @@ func REPLCommand(c *cli.Context) error {
 		line := scanner.Text()
 		if line != "quit" {
 			ctx, cancel := context.WithTimeout(ctx, time.Second*5)
-			exp, err := math.EvaluateExpression(ctx, line)
+			rng, err := dice.NewRand()
+			if err != nil {
+				cancel()
+				fmt.Fprintln(os.Stderr, err)
+				continue
+			}
+			exp, err := math.EvaluateExpression(ctx, line, rng)
 			cancel()
 			if exp == nil {
 				err = math.ErrNilExpression

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math/rand/v2"
 	"sort"
 	"strconv"
 	"strings"
@@ -14,7 +15,7 @@ import (
 // A Modifier is a dice modifier that can apply to a set or a single die.
 type Modifier interface {
 	// Apply executes a modifier against a Die.
-	Apply(context.Context, Roller) error
+	Apply(context.Context, *rand.Rand, Roller) error
 	fmt.Stringer
 }
 
@@ -141,7 +142,7 @@ func (m *RerollModifier) String() string {
 // case other modifiers on the die need to be reapplied. Impossible rerolls and
 // impossible combinations of rerolls may cause a stack overflow from recursion
 // without a safeguard like MaxRerolls.
-func (m *RerollModifier) Apply(ctx context.Context, r Roller) error {
+func (m *RerollModifier) Apply(ctx context.Context, rng *rand.Rand, r Roller) error {
 	if m == nil {
 		return errors.New("nil modifier")
 	}
@@ -157,10 +158,10 @@ func (m *RerollModifier) Apply(ctx context.Context, r Roller) error {
 	}
 	// if once, do only once
 	if m.Once {
-		return r.Reroll(ctx)
+		return r.Reroll(ctx, rng)
 	}
 	// reroll until valid
-	return rerollApplyTail(ctx, m, r)
+	return rerollApplyTail(ctx, rng, m, r)
 }
 
 // rerollApplyTail is a tail-recursive function to reroll a die based on a
@@ -170,11 +171,11 @@ func (m *RerollModifier) Apply(ctx context.Context, r Roller) error {
 //
 // Tail recursion is used here as the stack has the potential to grow quite
 // large if the recursive calls are not optimized.
-func rerollApplyTail(ctx context.Context, m *RerollModifier, r Roller) error {
+func rerollApplyTail(ctx context.Context, rng *rand.Rand, m *RerollModifier, r Roller) error {
 	if m == nil {
 		return errors.New("nil modifier")
 	}
-	if err := r.Reroll(ctx); err != nil {
+	if err := r.Reroll(ctx, rng); err != nil {
 		return err
 	}
 	ok, err := m.Valid(ctx, r)
@@ -185,7 +186,7 @@ func rerollApplyTail(ctx context.Context, m *RerollModifier, r Roller) error {
 	if ok {
 		return ErrRerolled
 	}
-	return rerollApplyTail(ctx, m, r)
+	return rerollApplyTail(ctx, rng, m, r)
 }
 
 // Valid checks if the supplied die is valid against the modifier. If not valid
@@ -252,7 +253,7 @@ func (d *DropKeepModifier) String() string {
 
 // Apply executes a DropKeepModifier against a Roller. If the Roller is not a
 // Group an error is returned.
-func (d *DropKeepModifier) Apply(ctx context.Context, r Roller) error {
+func (d *DropKeepModifier) Apply(ctx context.Context, _ *rand.Rand, r Roller) error {
 	group, ok := r.(*RollerGroup)
 	if !ok {
 		return errors.New("target for modifier not a dice group")
@@ -352,7 +353,7 @@ func (s *SortModifier) String() string {
 }
 
 // Apply applies a sort to a Roller.
-func (s *SortModifier) Apply(ctx context.Context, r Roller) error {
+func (s *SortModifier) Apply(ctx context.Context, _ *rand.Rand, r Roller) error {
 	group, ok := r.(*RollerGroup)
 	if !ok {
 		return errors.New("target for modifier not a dice group")
@@ -389,7 +390,7 @@ func (m *ExplodeModifier) String() string {
 	return b.String()
 }
 
-func (m *ExplodeModifier) Apply(ctx context.Context, r Roller) error {
+func (m *ExplodeModifier) Apply(ctx context.Context, _ *rand.Rand, r Roller) error {
 	die, ok := r.(*Die)
 	if !ok {
 		return errors.New("roller not a die")

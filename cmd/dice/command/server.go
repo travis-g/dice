@@ -21,7 +21,11 @@ func handleRequest(ctx context.Context, props dice.RollerProperties) (roll dice.
 	if err != nil {
 		return
 	}
-	err = roll.FullRoll(ctx)
+	rng, err := dice.NewRand()
+	if err != nil {
+		return roll, err
+	}
+	err = roll.FullRoll(ctx, rng)
 	return
 }
 
@@ -38,7 +42,12 @@ func rollHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	err = group.FullRoll(ctx)
+	rng, err := dice.NewRand()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	err = group.FullRoll(ctx, rng)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -77,7 +86,12 @@ func rollPostHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	err = group.FullRoll(ctx)
+	rng, err := dice.NewRand()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	err = group.FullRoll(ctx, rng)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

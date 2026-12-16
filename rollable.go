@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"math/rand/v2"
 	"strings"
 )
 
@@ -12,17 +13,17 @@ import (
 type Roller interface {
 	// FullRoll rolls the object at the macro level, inclusive of testing and
 	// applying modifiers.
-	FullRoll(context.Context) error
+	FullRoll(context.Context, *rand.Rand) error
 
 	// Roll rolls and records the object's Result. Roll should not apply
 	// modifiers. However, it should always increment the appropriate roll
 	// count context key.
-	Roll(context.Context) error
+	Roll(context.Context, *rand.Rand) error
 
 	// Reroll resets the object and should re-roll the core die by calling Roll.
 	// Methods used by Reroll should not call FullRoll without safeguards to
 	// prevent a stack overflow.
-	Reroll(context.Context) error
+	Reroll(context.Context, *rand.Rand) error
 
 	// Total returns the summed results, omitting any dropped results.
 	Total(context.Context) (float64, error)
@@ -168,7 +169,11 @@ func (g Group) Copy() []Roller {
 
 // FullRoll implements the Roller interface's FullRoll method by rolling each
 // object/Roller within the group.
-func (g Group) FullRoll(ctx context.Context) (err error) {
+func (g Group) FullRoll(ctx context.Context, rng *rand.Rand) (err error) {
+	if rng == nil {
+		return ErrNilRNG
+	}
+
 	// ensure context has roll counter
 	if _, ok := ctx.Value(CtxKeyTotalRolls).(*uint64); !ok {
 		ctx = context.WithValue(ctx, CtxKeyTotalRolls, new(uint64))
@@ -177,7 +182,7 @@ func (g Group) FullRoll(ctx context.Context) (err error) {
 	// as Groups can extend if exploded, iterate by index until the end
 	i := 0
 	for i < len(g) {
-		err = g[i].FullRoll(ctx)
+		err = g[i].FullRoll(ctx, rng)
 		if err != nil {
 			break
 		}
@@ -187,9 +192,12 @@ func (g Group) FullRoll(ctx context.Context) (err error) {
 }
 
 // Roll rolls each of the dice in the group without applying their modifiers.
-func (g Group) Roll(ctx context.Context) (err error) {
+func (g Group) Roll(ctx context.Context, rng *rand.Rand) (err error) {
+	if rng == nil {
+		return ErrNilRNG
+	}
 	for _, dice := range g {
-		err = dice.Roll(ctx)
+		err = dice.Roll(ctx, rng)
 		if err != nil {
 			break
 		}
@@ -198,9 +206,12 @@ func (g Group) Roll(ctx context.Context) (err error) {
 }
 
 // Reroll implements the Reroll method by rerolling each object in the group.
-func (g Group) Reroll(ctx context.Context) (err error) {
+func (g Group) Reroll(ctx context.Context, rng *rand.Rand) (err error) {
+	if rng == nil {
+		return ErrNilRNG
+	}
 	for _, dice := range g {
-		err = dice.Reroll(ctx)
+		err = dice.Reroll(ctx, rng)
 		if err != nil {
 			break
 		}
@@ -327,17 +338,21 @@ func MustNewRollerGroup(props *RollerProperties) *RollerGroup {
 }
 
 // FullRoll rolls each die embedded in the dice group.
-func (d *RollerGroup) FullRoll(ctx context.Context) error {
+func (d *RollerGroup) FullRoll(ctx context.Context, rng *rand.Rand) error {
+	if rng == nil {
+		return ErrNilRNG
+	}
+
 	// ensure context has roll counter
 	if _, ok := ctx.Value(CtxKeyTotalRolls).(*uint64); !ok {
 		ctx = context.WithValue(ctx, CtxKeyTotalRolls, new(uint64))
 	}
 
-	if err := d.Group.FullRoll(ctx); err != nil {
+	if err := d.Group.FullRoll(ctx, rng); err != nil {
 		return err
 	}
 	for _, mod := range d.Modifiers {
-		err := mod.Apply(ctx, d)
+		err := mod.Apply(ctx, rng, d)
 		if err != nil {
 			return err
 		}
@@ -346,12 +361,15 @@ func (d *RollerGroup) FullRoll(ctx context.Context) error {
 }
 
 // Reroll re-rolls each die within the dice group.
-func (d *RollerGroup) Reroll(ctx context.Context) error {
-	if err := d.Group.Reroll(ctx); err != nil {
+func (d *RollerGroup) Reroll(ctx context.Context, rng *rand.Rand) error {
+	if rng == nil {
+		return ErrNilRNG
+	}
+	if err := d.Group.Reroll(ctx, rng); err != nil {
 		return err
 	}
 	for _, mod := range d.Modifiers {
-		err := mod.Apply(ctx, d)
+		err := mod.Apply(ctx, rng, d)
 		if err != nil {
 			return err
 		}

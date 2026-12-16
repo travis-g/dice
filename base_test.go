@@ -6,9 +6,6 @@ import (
 	"testing"
 )
 
-// Ensure csprngSource satisfies the rand.Source interface.
-var _ = (rand.Source)(&csprngSource{})
-
 // Set of basic range sizes.
 var benchmarks = []struct {
 	size int
@@ -18,12 +15,13 @@ var benchmarks = []struct {
 	{100},
 }
 
-func BenchmarkSource_Intn(b *testing.B) {
+func BenchmarkRand_IntN(b *testing.B) {
+	rng := rand.New(rand.NewPCG(1, 2))
 	b.ReportAllocs()
 	for _, bmark := range benchmarks {
 		b.Run(fmt.Sprintf("%d", bmark.size), func(b *testing.B) {
 			for n := 0; n < b.N; n++ {
-				Source.IntN(bmark.size)
+				rng.IntN(bmark.size)
 			}
 		})
 	}
