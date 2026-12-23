@@ -93,7 +93,7 @@ func ParseNotation(ctx context.Context, notation string) (RollerProperties, erro
 	// modifier sets, like "2d6sdh" ("sort, drop highest" or "sort descending,
 	// unknown"?), so parsing should be left-to-right as with order of
 	// operations, and greedy
-	modifiers := components["modifiers"]
+	modifiers := strings.ToLower(components["modifiers"])
 	for modifiers != "" {
 		// check for context expiry
 		select {
