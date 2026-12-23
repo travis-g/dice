@@ -3,6 +3,7 @@ package dice
 import (
 	"context"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -199,6 +200,27 @@ func TestParseNotation(t *testing.T) {
 			}
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("ParseNotation() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseNotationModifierCase(t *testing.T) {
+	ctx := context.Background()
+	for _, notation := range []string{
+		"2D20KH1", "2d20kL1", "3D6Dh1", "3d6rO1", "3D6SD", "2DFsD",
+	} {
+		t.Run(notation, func(t *testing.T) {
+			want, err := ParseNotation(ctx, strings.ToLower(notation))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := ParseNotation(ctx, notation)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("ParseNotation(%q) = %+v, want %+v", notation, got, want)
 			}
 		})
 	}
